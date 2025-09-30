@@ -52,10 +52,19 @@ Example 2: Once the browser is open, open a new tab and go to a different websit
     {{ "thought": "I will press enter to navigate to the new URL.", "operation": "press", "keys": ["enter"] }}
 ]
 ```
+
+Example 3: The browser is open. Find and click a link.
+```
+[
+    {{ "thought": "The browser is already open, but I need to make sure it's focused before I try to click anything. I will use wmctrl to bring the Firefox window to the front.", "operation": "write", "content": "wmctrl -a firefox-esr" }},
+    {{ "thought": "Now that I've typed the focus command, I'll press enter to run it.", "operation": "press", "keys": ["enter"] }},
+    {{ "thought": "With the window focused, I can now reliably find and click the desired link.", "operation": "click", "text": "text of the link" }}
+]
+```
 ---
 
 Environment:
-- Operating System: Linux (Debian)
+- Operating System: Linux (Ubuntu)
 - Terminal: `xterm` (This is always open and focused on startup)
 - Browser: `firefox-esr`
 - Control Key: `ctrl`

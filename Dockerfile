@@ -1,47 +1,49 @@
-# Use the lightweight and compatible Debian Slim as the base image
-FROM debian:12-slim
+# Use Ubuntu 22.04 for a stable, full-featured base
+FROM ubuntu:22.04
 
 # Set frontend to noninteractive to avoid prompts during build
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install system dependencies in a single RUN command to reduce layers
-# - Debian includes firefox-esr in its main repository, so no PPA is needed
-# - Clean up apt cache in the same layer to reduce image size
-RUN apt-get update && apt-get install -y \
+# Install dependencies and Firefox-ESR from the PPA
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    # Python and build tools
     python3.10 \
     python3-pip \
+    python3-dev \
+    build-essential \
+    # GUI and window management
     xvfb \
     fluxbox \
-    git \
+    xterm \
     xauth \
     python3-tk \
-    python3-dev \
-    libpci3 \
-    libegl1-mesa \
-    firefox-esr \
+
     xterm \
+    curl \
+    wmctrl \
+    && add-apt-repository -y ppa:mozillateam/ppa \
+    && apt-get update \
+    && apt-get install -y firefox-esr \
     && rm -rf /var/lib/apt/lists/*
 
 # Set up a working directory
 WORKDIR /app
 
-# Copy only the requirements file first to leverage Docker cache
+# Copy requirements first for caching
 COPY requirements.txt .
 
-# Install Python dependencies using pip
-# We use --break-system-packages because Debian 12 protects its global Python environment
-RUN pip3 install --break-system-packages --no-cache-dir -r requirements.txt
+# Install Python dependencies
+RUN pip3 install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the project files
+# Copy the rest of the project
 COPY . .
 
-# Create distribution directory for Firefox policies and copy the file
-# This is done after the main COPY so changes to policies don't break the pip cache
+# Create distribution directory for Firefox policies
 RUN mkdir -p /usr/lib/firefox-esr/distribution
 COPY policies.json /usr/lib/firefox-esr/distribution/
 
-# Expose the port the API will run on
+# Expose the port
 EXPOSE 8000
 
-# Set the entrypoint script to be executed when the container starts
+# Set the entrypoint
 ENTRYPOINT ["./entrypoint.sh"]
