@@ -5,27 +5,24 @@ FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Install dependencies and Firefox-ESR from the PPA
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    # Python and build tools
+RUN apt-get update && apt-get install -y \
     python3.10 \
     python3-pip \
-    python3-dev \
-    build-essential \
-    # GUI and window management
     xvfb \
     fluxbox \
-    xterm \
+    git \
     xauth \
     python3-tk \
-
-    xterm \
-    curl \
-    wmctrl \
-    && add-apt-repository -y ppa:mozillateam/ppa \
-    && apt-get update \
-    && apt-get install -y firefox-esr \
+    python3-dev \
+    libpci3 \
+    libegl1-mesa \
     && rm -rf /var/lib/apt/lists/*
 
+    # Add Mozilla PPA and install Firefox ESR
+RUN apt-get update && apt-get install -y software-properties-common && \
+    add-apt-repository ppa:mozillateam/ppa && \
+    apt-get update && \
+    apt-get install -y firefox-esr
 # Set up a working directory
 WORKDIR /app
 
