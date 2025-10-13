@@ -71,13 +71,6 @@ class OperatingSystem:
             pyautogui.moveTo(x_pixel, y_pixel, duration=duration)
 
             if click:
-                start_time = time.time()
-                while time.time() - start_time < circle_duration:
-                    angle = ((time.time() - start_time) / circle_duration) * 2 * math.pi
-                    x = x_pixel + math.cos(angle) * circle_radius
-                    y = y_pixel + math.sin(angle) * circle_radius
-                    pyautogui.moveTo(x, y, duration=0.1)
-
                 pyautogui.click(x_pixel, y_pixel)
         except Exception as e:
             print("[OperatingSystem][click_at_percentage] error:", e)
