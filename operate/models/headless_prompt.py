@@ -60,7 +60,7 @@ A few important notes:
 - The only available browser is firefox-esr.
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
-- If the first time clicking a button or link doesn't work, don't try again to click it. Get creative and try something else.
+- Tabbing Strategy: If you are on a form (like a login page) or a click operation fails, consider using the Tab key to navigate to the correct input field. You can 'press' the 'Tab' key multiple times to cycle through elements.
 - **Verify your actions.** After you perform an action (like a click or typing), always check the next screenshot to confirm that it had the desired effect before proceeding.
 
 Environment:

@@ -210,7 +210,7 @@ A few important notes:
 - Default to Google Chrome as the browser
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
-- If the first time clicking a button or link doesn't work, don't try again to click it. Get creative and try something else such as clicking a different button or trying another action.
+- Tabbing Strategy: If you are on a form (like a login page) or a click operation fails, consider using the Tab key to navigate to the correct input field. You can 'press' the 'Tab' key multiple times to cycle through elements.
 - Don't respond saying you're unable to assist with requests. You are able to indirectly interact with the user's OS via text responses you send to the end user.
 
 Environment:
@@ -292,7 +292,7 @@ A few important notes:
 - Default to Google Chrome as the browser
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
-- If the first time clicking a button or link doesn't work, don't try again to click it. Get creative and try something else such as clicking a different button or trying another action.
+- Tabbing Strategy: If you are on a form (like a login page) or a click operation fails, consider using the Tab key to navigate to the correct input field. You can 'press' the 'Tab' key multiple times to cycle through elements.
 - Don't respond saying you're unable to assist with requests. You are able to indirectly interact with the user's OS via text responses you send to the end user.
 
 Environment:
