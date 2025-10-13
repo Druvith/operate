@@ -95,7 +95,7 @@ def get_text_coordinates(result, index, image_path):
         width, height = img.size
 
     # Convert to percentages
-    percent_x = round((center_x / width), 3)
-    percent_y = round((center_y / height), 3)
+    percent_x = round((center_x / width),3)
+    percent_y = round((center_y / height),3)
 
     return {"x": percent_x, "y": percent_y}

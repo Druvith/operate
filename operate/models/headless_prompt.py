@@ -56,6 +56,7 @@ Example 1: Open a new Google Docs when firefox-esr is already open
 
 A few important notes:
 
+- **Window Focus:** In this headless environment, a window may not have focus. Before your first interaction with a new window, click a large, static element (like a page heading or the background) to ensure the window is focused.
 - The only available browser is firefox-esr.
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
