@@ -179,3 +179,4 @@ tests.md
 # Redis database file
 dump.rdb
 debug/
+Procfile.worker
