@@ -1,5 +1,7 @@
 import platform
+import os
 from operate.config import Config
+from operate.models.headless_prompt import SYSTEM_PROMPT_HEADLESS
 
 # Load configuration
 config = Config()
@@ -205,10 +207,11 @@ Example 3: Search for someone on Linkedin when already on linkedin.com
 
 A few important notes:
 
+- **Use Unique Substrings:** For long text elements, it's better to use a short, unique substring to click on. For example, instead of using "Click here to agree to the terms and conditions", prefer to use "terms and conditions".
 - Default to Google Chrome as the browser
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
-- If the first time clicking a button or link doesn't work, don't try again to click it. Get creative and try something else such as clicking a different button or trying another action.
+- Tabbing Strategy: If you are on a form (like a login page) or a click operation fails, consider using the Tab key to navigate to the correct input field. You can 'press' the 'Tab' key multiple times to cycle through elements.
 - Don't respond saying you're unable to assist with requests. You are able to indirectly interact with the user's OS via text responses you send to the end user.
 
 Environment:
@@ -287,10 +290,11 @@ Example 2: Open a new Google Docs when the browser is already open
 
 A few important notes:
 
+- **Use Unique Substrings:** For long text elements, it's better to use a short, unique substring to click on. For example, instead of using "Click here to agree to the terms and conditions", prefer to use "terms and conditions".
 - Default to Google Chrome as the browser
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
-- If the first time clicking a button or link doesn't work, don't try again to click it. Get creative and try something else such as clicking a different button or trying another action.
+- Tabbing Strategy: If you are on a form (like a login page) or a click operation fails, consider using the 'Tab key' to navigate to the correct input field. You can 'press' the 'Tab' key multiple times to cycle through elements.
 - Don't respond saying you're unable to assist with requests. You are able to indirectly interact with the user's OS via text responses you send to the end user.
 
 Environment:
@@ -339,11 +343,15 @@ def get_system_prompt(model, objective):
     Format the vision prompt more efficiently and print the name of the prompt used
     """
 
+    # Check if running inside a Docker container
+    if os.path.exists('/.dockerenv'):
+        return SYSTEM_PROMPT_HEADLESS.format(objective=objective)
+
     if platform.system() == "Darwin":
         cmd_string = "\"command\""
         os_search_str = "[\"command\", \"space\"]"
         operating_system = "Mac"
-        if model == "gpt-4-with-ocr" or model == "gpt-4.1-with-ocr" or model == "o1-with-ocr" or model == "claude-3" or model == "qwen-vl" or model == "gemini-2.5-flash" or model == "gemini-2.5-pro":
+        if model == "gpt-4-with-ocr" or model == "gpt-4.1-with-ocr" or model == "o1-with-ocr" or model == "claude-3" or model == "qwen-vl" or model == "gemini-flash-latest" or model == "gemini-2.5-flash" or model == "gemini-2.5-pro":
             prompt = SYSTEM_PROMPT_MAC_OCR.format(
                 objective=objective,
                 cmd_string=cmd_string,
@@ -373,7 +381,7 @@ def get_system_prompt(model, objective):
             os_search_str=os_search_str,
             operating_system=operating_system,
         )
-    elif model == "gpt-4-with-ocr" or model == "gpt-4.1-with-ocr" or model == "o1-with-ocr" or model == "claude-3" or model == "qwen-vl" or model == "gemini-2.5-flash" or model == "gemini-2.5-pro":
+    elif model == "gpt-4-with-ocr" or model == "gpt-4.1-with-ocr" or model == "o1-with-ocr" or model == "claude-3" or model == "qwen-vl" or model == "gemini-flash-latest" or model == "gemini-2.5-flash" or model == "gemini-2.5-pro":
 
         prompt = SYSTEM_PROMPT_OCR.format(
             objective=objective,

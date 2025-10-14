@@ -2,7 +2,7 @@ import pyautogui
 import platform
 import time
 import math
-import pygetwindow as gw
+# import pygetwindow as gw
 
 from operate.utils.misc import convert_percent_to_decimal
 
@@ -57,12 +57,12 @@ class OperatingSystem:
     ):
         try:
             # Bring the window to the front
-            try:
-                window = gw.getActiveWindow()
-                if window:
-                    window.activate()
-            except Exception as e:
-                print(f"[OperatingSystem][click_at_percentage] Failed to focus window: {e}")
+            # try:
+            #     window = gw.getActiveWindow()
+            #     if window:
+            #         window.activate()
+            # except Exception as e:
+            #     print(f"[OperatingSystem][click_at_percentage] Failed to focus window: {e}")
 
             screen_width, screen_height = pyautogui.size()
             x_pixel = int(screen_width * float(x_percentage))
@@ -71,13 +71,6 @@ class OperatingSystem:
             pyautogui.moveTo(x_pixel, y_pixel, duration=duration)
 
             if click:
-                start_time = time.time()
-                while time.time() - start_time < circle_duration:
-                    angle = ((time.time() - start_time) / circle_duration) * 2 * math.pi
-                    x = x_pixel + math.cos(angle) * circle_radius
-                    y = y_pixel + math.sin(angle) * circle_radius
-                    pyautogui.moveTo(x, y, duration=0.1)
-
                 pyautogui.click(x_pixel, y_pixel)
         except Exception as e:
             print("[OperatingSystem][click_at_percentage] error:", e)

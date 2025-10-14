@@ -147,6 +147,37 @@ curl http://127.0.0.1:8000/api/tests/your_job_id_here
 
 The response will include the status (`QUEUED`, `RUNNING`, `SUCCESS`, or `FAILURE`) and the final result.
 
+---
+
+## Mode 3: Headless Testing Agent (Docker)
+
+This mode allows you to run the testing agent in a headless environment inside a Docker container. This is ideal for automated testing in a CI/CD pipeline.
+
+### Setup & Running the Container
+
+1.  **Build the Docker image:**
+    ```bash
+    docker build -t my-testing-agent .
+    ```
+
+2.  **Run the Docker container:**
+    ```bash
+    docker run -d -p 8000:8000 --name my-testing-agent my-testing-agent
+    ```
+
+### API Usage
+
+Interacting with the headless agent is the same as the local testing agent. You send a `POST` request to the `/api/tests` endpoint with your objective.
+
+**Example:**
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"objective": "Open the firefox-esr browser and navigate to test.bofez.com. After the page has loaded, verify that the page is open and then complete the objective."}' \
+  http://127.0.0.1:8000/api/tests
+```
+
+You can then check the status of the job using the `GET /api/tests/{job_id}` endpoint as described in Mode 2.
+
 ### Limitations & Best Practices
 
 - **Sequential Execution Only:** The system is designed to run one test at a time. It is not a solution for high-concurrency, parallel test execution.
