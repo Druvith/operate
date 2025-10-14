@@ -207,6 +207,7 @@ Example 3: Search for someone on Linkedin when already on linkedin.com
 
 A few important notes:
 
+- **Use Unique Substrings:** For long text elements, it's better to use a short, unique substring to click on. For example, instead of using "Click here to agree to the terms and conditions", prefer to use "terms and conditions".
 - Default to Google Chrome as the browser
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
@@ -289,6 +290,7 @@ Example 2: Open a new Google Docs when the browser is already open
 
 A few important notes:
 
+- **Use Unique Substrings:** For long text elements, it's better to use a short, unique substring to click on. For example, instead of using "Click here to agree to the terms and conditions", prefer to use "terms and conditions".
 - Default to Google Chrome as the browser
 - Go to websites by opening a new tab with `press` and then `write` the URL
 - Reflect on previous actions and the screenshot to ensure they align and that your previous actions worked.
