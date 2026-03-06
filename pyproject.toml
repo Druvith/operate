@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "self-operating-computer"
+version = "2.0.0"
+description = "A Gemini-powered browser agent with a polished CLI and deterministic test harness."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Druvith Gowda" }]
+dependencies = [
+  "google-genai>=1.51.0",
+  "playwright>=1.58.0",
+  "rich>=13.7.1",
+  "pydantic>=2.10.0",
+  "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "pytest-playwright>=0.7.0",
+]
+
+[project.scripts]
+operate = "operate.main:main_entry"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["operate*"]
+
+[tool.setuptools.package-data]
+operate = ["fixtures/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "live: exercises a headed browser session against the local desktop",
+]
+addopts = "-ra"

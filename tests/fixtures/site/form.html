@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Contact Form</title>
+  </head>
+  <body>
+    <main>
+      <h1>Contact Form</h1>
+      <label for="name">Name</label>
+      <input id="name" name="name" placeholder="Name" />
+      <button id="submit" type="button">Submit</button>
+      <p id="result" aria-live="polite"></p>
+    </main>
+    <script>
+      document.getElementById("submit").addEventListener("click", () => {
+        const name = document.getElementById("name").value.trim();
+        document.getElementById("result").textContent = name
+          ? `Submitted for ${name}`
+          : "Please enter a name";
+      });
+    </script>
+  </body>
+</html>

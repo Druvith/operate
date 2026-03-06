@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dashboard</title>
+  </head>
+  <body>
+    <main>
+      <h1>Dashboard</h1>
+      <p id="status"></p>
+      <button id="projects" type="button">Load Projects</button>
+      <ul id="project-list"></ul>
+    </main>
+    <script>
+      const authenticated = localStorage.getItem("fixture-authenticated") === "true";
+      document.getElementById("status").textContent = authenticated
+        ? "Authenticated"
+        : "Missing session";
+      document.getElementById("projects").addEventListener("click", () => {
+        const list = document.getElementById("project-list");
+        list.innerHTML = "<li>Project Atlas</li><li>Project Beacon</li>";
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import pytest
+
+from operate.gemini_browser_agent import GeminiBrowserPlanner
+from operate.exceptions import ModelError
+from operate.models import BrowserSnapshot, PlannerRequest
+
+
+class FakeResponse:
+    def __init__(self, text: str | None):
+        self.text = text
+
+
+class FakeModels:
+    def __init__(self, response: FakeResponse | None = None, error: Exception | None = None):
+        self._response = response
+        self._error = error
+
+    def generate_content(self, **kwargs):
+        if self._error is not None:
+            raise self._error
+        return self._response
+
+
+class FakeClient:
+    def __init__(self, response: FakeResponse | None = None, error: Exception | None = None):
+        self.models = FakeModels(response, error)
+
+
+def sample_request() -> PlannerRequest:
+    return PlannerRequest(
+        objective="Open the dashboard",
+        step_index=1,
+        max_steps=8,
+        current_url="about:blank",
+        snapshot=BrowserSnapshot(url="about:blank", title="Blank", text_excerpt="", elements=[]),
+    )
+
+
+def test_gemini_planner_parses_valid_json():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(
+            FakeResponse(
+                '{"rationale":"Navigate first","action":"navigate","url":"https://example.com"}'
+            )
+        ),
+    )
+    decision = planner.decide(sample_request())
+    assert decision.action.value == "navigate"
+    assert decision.url == "https://example.com"
+
+
+def test_gemini_planner_rejects_invalid_json():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(FakeResponse("not json")),
+    )
+    with pytest.raises(ModelError) as exc_info:
+        planner.decide(sample_request())
+    assert str(exc_info.value) == "Gemini returned an invalid planner response."
+    assert "not json" in (exc_info.value.debug_message or "")
+
+
+def test_gemini_planner_rejects_empty_response():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(FakeResponse(None)),
+    )
+    with pytest.raises(ModelError) as exc_info:
+        planner.decide(sample_request())
+    assert str(exc_info.value) == "Gemini returned an empty response."
+
+
+def test_gemini_planner_simplifies_auth_failures():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(error=RuntimeError("401 Unauthorized: invalid API key")),
+    )
+    with pytest.raises(ModelError) as exc_info:
+        planner.decide(sample_request())
+    assert str(exc_info.value) == "Gemini rejected the API key."
+    assert exc_info.value.hint == "Check GEMINI_API_KEY and confirm the key has Gemini API access."
+    assert "invalid API key" in (exc_info.value.debug_message or "")
+
+
+def test_gemini_planner_simplifies_rate_limit_failures():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(error=RuntimeError("429 Too Many Requests: rate limit exceeded")),
+    )
+    with pytest.raises(ModelError) as exc_info:
+        planner.decide(sample_request())
+    assert str(exc_info.value) == "Gemini is temporarily unavailable due to rate limits."
+    assert exc_info.value.hint == "Wait and retry, or switch to another supported Gemini model."
+
+
+def test_gemini_planner_falls_back_to_generic_error():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(error=RuntimeError("socket hung up")),
+    )
+    with pytest.raises(ModelError) as exc_info:
+        planner.decide(sample_request())
+    assert str(exc_info.value) == "Gemini request failed."
+    assert exc_info.value.hint == "Retry the run and inspect the artifact for details."
+
+
+def test_gemini_planner_falls_back_to_flash_lite():
+    primary = FakeClient(error=RuntimeError("503 service unavailable"))
+    fallback = FakeClient(
+        FakeResponse(
+            '{"rationale":"Fallback worked","action":"navigate","url":"https://example.com"}'
+        )
+    )
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=primary,
+        fallback_client=fallback,
+    )
+    decision = planner.decide(sample_request())
+    assert decision.action.value == "navigate"
+    assert decision.url == "https://example.com"

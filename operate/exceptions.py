@@ -1,46 +1,86 @@
-class ModelNotRecognizedException(Exception):
-    """Exception raised for unrecognized models.
+"""Typed exceptions for the browser-first runtime."""
 
-    Attributes:
-        model -- the unrecognized model
-        message -- explanation of the error
-    """
+from __future__ import annotations
 
-    def __init__(self, model, message="Model not recognized"):
-        self.model = model
-        self.message = message
-        super().__init__(self.message)
-
-    def __str__(self):
-        return f"{self.message} : {self.model} "
+from operate.models import ErrorCategory
 
 
-class APIError(Exception):
-    """Exception raised for API errors."""
+class OperateError(RuntimeError):
+    """Base exception that carries a structured error category."""
 
-    def __init__(self, message="API error"):
-        self.message = message
-        super().__init__(self.message)
+    def __init__(
+        self,
+        category: ErrorCategory,
+        message: str,
+        *,
+        hint: str | None = None,
+        debug_message: str | None = None,
+    ):
+        super().__init__(message)
+        self.category = category
+        self.hint = hint
+        self.debug_message = debug_message
 
 
-class ModelResponseError(Exception):
-    """Exception raised for invalid model responses."""
+class ConfigError(OperateError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        hint: str | None = None,
+        debug_message: str | None = None,
+    ):
+        super().__init__(
+            ErrorCategory.CONFIG,
+            message,
+            hint=hint,
+            debug_message=debug_message,
+        )
 
-    def __init__(self, message="Invalid model response"):
-        self.message = message
-        super().__init__(self.message)
+
+class ModelError(OperateError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        hint: str | None = None,
+        debug_message: str | None = None,
+    ):
+        super().__init__(
+            ErrorCategory.MODEL,
+            message,
+            hint=hint,
+            debug_message=debug_message,
+        )
 
 
-class ExecutionError(Exception):
-    """Exception raised for errors during operation execution."""
+class BrowserError(OperateError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        hint: str | None = None,
+        debug_message: str | None = None,
+    ):
+        super().__init__(
+            ErrorCategory.BROWSER,
+            message,
+            hint=hint,
+            debug_message=debug_message,
+        )
 
-    def __init__(self, message="Execution error"):
-        self.message = message
-        super().__init__(self.message)
 
-class OCRError(Exception):
-    """Exception raised for OCR errors."""
-
-    def __init__(self, message="OCR error"):
-        self.message = message
-        super().__init__(self.message)
+class ValidationError(OperateError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        hint: str | None = None,
+        debug_message: str | None = None,
+    ):
+        super().__init__(
+            ErrorCategory.VALIDATION,
+            message,
+            hint=hint,
+            debug_message=debug_message,
+        )

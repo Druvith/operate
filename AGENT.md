@@ -1,24 +1,31 @@
 # Self-Operating Computer Agent Guide
 
-## Build, Test & Lint Commands
-- **Run the app**: `operate` or `python -m operate.main`
-- **Install dependencies**: `pip install -r requirements.txt` 
-- **Install audio deps**: `pip install -r requirements-audio.txt`
-- **Run tests**: `python -m unittest discover` (no pytest configured)
-- **Install package**: `pip install -e .` or `pip install self-operating-computer`
+## Build, Test, and Run
+- Run the CLI: `operate` or `python -m operate.main`
+- Install editable deps: `python -m pip install -e .[dev]`
+- Install Chromium: `python -m playwright install chromium`
+- Run deterministic tests: `pytest -q`
+- Run live smoke only: `pytest -m live --run-live`
+- Check the local environment: `operate doctor`
+- Run the packaged smoke flow: `operate smoke`
 
-## Architecture & Structure
-- **Entry point**: `operate/main.py` -> `operate/operate.py` 
-- **Core modules**: `operate/models/apis.py` (multimodal AI models), `operate/config.py` (API keys), `operate/utils/` (OCR, screenshots, labels)
-- **Models supported**: GPT-4o, GPT-4.1, o1, Gemini Pro Vision, Claude 3, Qwen-VL, LLaVa via Ollama
-- **Key features**: OCR mode, Set-of-Mark prompting, voice input, screen capture with cursor
-- **Weights**: YOLOv8 model in `operate/models/weights/best.pt` for button detection
+## Architecture
+- Entry point: `operate/main.py` -> `operate/cli.py`
+- Core runtime: `operate/gemini_browser_agent.py`
+- Config and model allowlist: `operate/config.py`
+- Typed runtime models: `operate/models.py`
+- Structured artifact writing: `operate/artifacts.py`
+- Packaged smoke fixture: `operate/fixtures/smoke.html`
 
-## Code Style & Conventions
-- **Imports**: Standard library first, then third-party, then local imports (see `operate/models/apis.py`)
-- **Config**: Singleton pattern with environment variables via `.env` file
-- **Error handling**: Custom exceptions in `operate/exceptions.py`, graceful degradation for missing APIs
-- **Async/await**: Used for AI API calls (`async def get_next_action`)
-- **Naming**: Snake_case for functions/variables, PascalCase for classes, descriptive names
-- **Comments**: Minimal inline comments, prefer docstrings for functions/classes
-- **Style**: ANSI color codes in `operate/utils/style.py` with Windows compatibility checks
+## Product Shape
+- Gemini-only browser agent
+- Playwright-managed Chromium session
+- Rich CLI with live run panels
+- JSON artifact output for every run
+- Browser-first deterministic test strategy
+
+## Code Style
+- Keep runtime logic small and typed
+- Prefer deterministic browser snapshots over screenshots or OCR
+- Prefer structured exceptions over free-form error strings
+- Add tests in `tests/`; do not put new pytest files in scratch directories
