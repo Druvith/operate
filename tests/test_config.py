@@ -37,3 +37,18 @@ def test_load_settings_rejects_unsupported_model(monkeypatch, tmp_path):
         load_settings(require_api_key=True, model_override="gemini-does-not-exist")
     assert str(exc_info.value) == "This Gemini model is not supported."
     assert exc_info.value.hint == "Use a supported model configured by Operate."
+
+
+def test_load_settings_allows_invalid_model_when_validation_is_disabled(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPERATE_MODEL", "gemini-does-not-exist")
+    settings = load_settings(require_api_key=False, validate_model=False)
+    assert settings.model == "gemini-does-not-exist"
+
+
+def test_load_settings_marks_explicit_profile_root(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPERATE_PROFILE_DIR", str(tmp_path / "custom-profile"))
+    settings = load_settings(require_api_key=False)
+    assert settings.profile_root == tmp_path / "custom-profile"
+    assert settings.profile_root_explicit is True

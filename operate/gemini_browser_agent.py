@@ -341,12 +341,15 @@ class ManagedBrowser:
 def prepare_profile_dir(
     *,
     profile_root: Path,
+    profile_root_explicit: bool,
     fresh: bool,
     isolated: bool,
 ) -> tuple[Path, bool]:
     profile_root.mkdir(parents=True, exist_ok=True)
     if fresh or isolated:
         return Path(tempfile.mkdtemp(prefix="operate-", dir=profile_root)), True
+    if profile_root_explicit:
+        return profile_root, False
     return profile_root / "default", False
 
 
@@ -360,6 +363,8 @@ def execute_run(
     profile_should_cleanup = config.cleanup_profile
     retries = 0
     executed_steps = 0
+    last_url = ""
+    last_title = ""
     browser = ManagedBrowser(config)
     logger = ArtifactLogger(config, browser.browser_metadata)
 
@@ -367,6 +372,7 @@ def execute_run(
         with browser:
             logger.log("run.started", "Managed Chromium launched.")
             snapshot = browser.snapshot()
+            last_url, last_title = snapshot.url, snapshot.title
             observer.on_start(config, browser.browser_metadata)
             observer.on_update(
                 step_index=0,
@@ -406,6 +412,7 @@ def execute_run(
                 )
 
                 if decision.action == DecisionAction.FINISH:
+                    artifact_path = logger.preview_path()
                     result = RunResult(
                         status=RunStatus.SUCCESS,
                         summary=decision.summary or "Objective completed.",
@@ -414,19 +421,28 @@ def execute_run(
                         step_count=executed_steps,
                         retry_count=retries,
                     )
-                    artifact_path = logger.write(result)
-                    result.artifact_path = artifact_path
                     logger.log(
                         "run.finished",
                         result.summary,
                         {"artifact_path": str(artifact_path)},
                     )
+                    artifact_path = logger.write(result)
+                    result.artifact_path = artifact_path
                     observer.on_finish(result)
                     _hold_browser_open_if_needed(config)
                     return result
 
-                snapshot = browser.execute(decision)
+                try:
+                    snapshot = browser.execute(decision)
+                except OperateError:
+                    last_url, last_title = _current_page_metadata(
+                        browser,
+                        fallback_url=last_url,
+                        fallback_title=last_title,
+                    )
+                    raise
                 executed_steps += 1
+                last_url, last_title = snapshot.url, snapshot.title
                 logger.log(
                     "browser.executed",
                     f"Executed {decision.action.value}",
@@ -460,8 +476,8 @@ def execute_run(
         result = RunResult(
             status=RunStatus.FAILURE,
             summary=str(exc),
-            final_url=browser.page.url if browser._page is not None else "",
-            final_title=browser.page.title() if browser._page is not None else "",
+            final_url=last_url,
+            final_title=last_title,
             step_count=executed_steps,
             retry_count=retries,
             error=RunError(
@@ -568,6 +584,27 @@ def _hold_browser_open_if_needed(config: RunConfig) -> None:
 
 def _event_dicts(events) -> list[dict[str, Any]]:
     return [event.model_dump(mode="json") for event in events]
+
+
+def _current_page_metadata(
+    browser: ManagedBrowser,
+    *,
+    fallback_url: str,
+    fallback_title: str,
+) -> tuple[str, str]:
+    if browser._page is None:
+        return fallback_url, fallback_title
+    url = fallback_url
+    title = fallback_title
+    try:
+        url = browser.page.url
+    except Exception:
+        pass
+    try:
+        title = browser.page.title()
+    except Exception:
+        pass
+    return url, title
 
 
 def build_smoke_planner(smoke_url: str) -> ScriptedPlanner:

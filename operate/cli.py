@@ -15,7 +15,7 @@ from rich.prompt import Prompt
 from rich.table import Table
 from rich.text import Text
 
-from operate.config import doctor_checks, load_settings
+from operate.config import DEFAULT_MODEL, doctor_checks, load_settings
 from operate.exceptions import OperateError
 from operate.gemini_browser_agent import (
     GeminiBrowserPlanner,
@@ -162,6 +162,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
+    if argv and argv[0] in {"-h", "--help"}:
+        parser = build_parser()
+        return parser.parse_args(argv)
     if not argv or argv[0] not in COMMANDS:
         return _parse_legacy_args(argv)
     parser = build_parser()
@@ -172,6 +175,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="operate",
         description="Gemini-powered browser agent for managed Chromium workflows.",
+        epilog=(
+            "Examples:\n"
+            "  operate run --model gemini-3-flash-preview \"Open example.com\"\n"
+            "  operate run --profile-dir /tmp/operate-profile \"Open example.com\"\n"
+            "  operate chat --model gemini-3-flash-preview\n"
+            "  operate doctor --profile-dir /tmp/operate-profile\n"
+            "  operate smoke --headed"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -197,16 +209,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _parse_legacy_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(add_help=True)
-    parser.add_argument("-m", "--model", default=None)
-    parser.add_argument("--prompt", default=None)
+    parser = argparse.ArgumentParser(
+        add_help=True,
+        description="Deprecated compatibility mode for legacy top-level flags. Prefer `operate run ...`.",
+    )
+    parser.add_argument("-m", "--model", default=None, help="Deprecated. Use `operate run --model ...`.")
+    parser.add_argument("--prompt", default=None, help="Deprecated. Use `operate run \"...\"`.")
     parser.add_argument("--verbose", action="store_true")
-    parser.add_argument("--fresh", action="store_true")
-    parser.add_argument("--headless", action="store_true")
-    parser.add_argument("--profile-dir", default=None)
-    parser.add_argument("--artifact-dir", default=None)
-    parser.add_argument("--max-steps", type=int, default=12)
-    parser.add_argument("--timeout-ms", type=int, default=7_500)
+    parser.add_argument("--fresh", action="store_true", help="Deprecated. Use `operate run --fresh ...`.")
+    parser.add_argument("--headless", action="store_true", help="Deprecated. Use `operate run --headless ...`.")
+    parser.add_argument("--profile-dir", default=None, help="Deprecated. Use `operate run --profile-dir ...`.")
+    parser.add_argument("--artifact-dir", default=None, help="Deprecated. Use `operate run --artifact-dir ...`.")
+    parser.add_argument("--max-steps", type=int, default=12, help="Deprecated. Use `operate run --max-steps ...`.")
+    parser.add_argument("--timeout-ms", type=int, default=7_500, help="Deprecated. Use `operate run --timeout-ms ...`.")
     args = parser.parse_args(argv)
     args.command = "run"
     args.objective = args.prompt
@@ -236,6 +251,7 @@ def run_once(args: argparse.Namespace) -> int:
     )
     profile_dir, cleanup_profile = prepare_profile_dir(
         profile_root=settings.profile_root,
+        profile_root_explicit=settings.profile_root_explicit,
         fresh=args.fresh,
         isolated=False,
     )
@@ -273,6 +289,7 @@ def run_chat(args: argparse.Namespace) -> int:
     )
     profile_dir, cleanup_profile = prepare_profile_dir(
         profile_root=settings.profile_root,
+        profile_root_explicit=settings.profile_root_explicit,
         fresh=args.fresh,
         isolated=False,
     )
@@ -310,12 +327,14 @@ def run_chat(args: argparse.Namespace) -> int:
 def run_smoke(args: argparse.Namespace) -> int:
     settings = load_settings(
         require_api_key=False,
+        model_override=DEFAULT_MODEL,
         profile_root_override=args.profile_dir,
         artifact_dir_override=args.artifact_dir,
         timeout_ms_override=args.timeout_ms,
     )
     profile_dir, cleanup_profile = prepare_profile_dir(
         profile_root=settings.profile_root,
+        profile_root_explicit=settings.profile_root_explicit,
         fresh=True,
         isolated=True,
     )
@@ -349,6 +368,7 @@ def run_doctor(args: argparse.Namespace) -> int:
         model_override=args.model,
         profile_root_override=args.profile_dir,
         artifact_dir_override=args.artifact_dir,
+        validate_model=False,
     )
     table = Table(title="Operate Doctor")
     table.add_column("Check")

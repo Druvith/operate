@@ -2,8 +2,9 @@
 
 ## Build, Test, and Run
 - Run the CLI: `operate` or `python -m operate.main`
-- Install editable deps: `python -m pip install -e .[dev]`
-- Install Chromium: `python -m playwright install chromium`
+- Install dependencies: `uv sync --group dev`
+- Activate the environment for the main workflow: `source .venv/bin/activate`
+- Install Chromium: `uv run playwright install chromium`
 - Run deterministic tests: `pytest -q`
 - Run live smoke only: `pytest -m live --run-live`
 - Check the local environment: `operate doctor`

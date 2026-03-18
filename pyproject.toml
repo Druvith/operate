@@ -24,8 +24,17 @@ dev = [
   "pytest-playwright>=0.7.0",
 ]
 
+[dependency-groups]
+dev = [
+  "pytest>=8.0.0",
+  "pytest-playwright>=0.7.0",
+]
+
 [project.scripts]
 operate = "operate.main:main_entry"
+
+[tool.uv]
+package = true
 
 [tool.setuptools]
 include-package-data = true

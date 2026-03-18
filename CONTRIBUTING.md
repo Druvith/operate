@@ -3,8 +3,9 @@
 ## Setup
 
 ```bash
-python -m pip install -e .[dev]
-python -m playwright install chromium
+uv sync --group dev
+uv run playwright install chromium
+source .venv/bin/activate
 ```
 
 Set `GEMINI_API_KEY` in your shell or a local `.env` file before running the real planner.

@@ -16,6 +16,8 @@ SUPPORTED_MODELS = (
     "gemini-3-flash-preview",
     "gemini-2.5-computer-use-preview",
     FALLBACK_MODEL,
+    "gemini-flash-latest",
+    "gemini-pro-latest"
 )
 
 
@@ -31,24 +33,11 @@ class RuntimeSettings(BaseModel):
     gemini_api_key: str | None = None
     model: str = DEFAULT_MODEL
     profile_root: Path = Field(default_factory=_default_profile_root)
+    profile_root_explicit: bool = False
     artifact_dir: Path = Field(default_factory=_default_artifact_dir)
     max_steps: int = 12
     timeout_ms: int = 7_500
     platform_name: str = Field(default_factory=platform.system)
-
-    @field_validator("model")
-    @classmethod
-    def validate_model(cls, value: str) -> str:
-        if value not in SUPPORTED_MODELS:
-            supported = ", ".join(SUPPORTED_MODELS)
-            raise ValidationError(
-                "This Gemini model is not supported.",
-                hint="Use a supported model configured by Operate.",
-                debug_message=(
-                    f"Unsupported Gemini model '{value}'. Supported values: {supported}."
-                ),
-            )
-        return value
 
     @field_validator("max_steps")
     @classmethod
@@ -73,12 +62,19 @@ def load_settings(
     artifact_dir_override: str | None = None,
     max_steps_override: int | None = None,
     timeout_ms_override: int | None = None,
+    validate_model: bool = True,
 ) -> RuntimeSettings:
     load_dotenv()
+    env_model = _coalesce_env("OPERATE_MODEL")
+    env_profile_root = _coalesce_env("OPERATE_PROFILE_DIR")
+    model = model_override or env_model or DEFAULT_MODEL
+    if validate_model:
+        validate_model_name(model)
     settings = RuntimeSettings(
         gemini_api_key=_coalesce_env("GEMINI_API_KEY"),
-        model=model_override or _coalesce_env("OPERATE_MODEL") or DEFAULT_MODEL,
-        profile_root=Path(profile_root_override or _coalesce_env("OPERATE_PROFILE_DIR") or _default_profile_root()),
+        model=model,
+        profile_root=Path(profile_root_override or env_profile_root or _default_profile_root()),
+        profile_root_explicit=bool(profile_root_override or env_profile_root),
         artifact_dir=Path(artifact_dir_override or _coalesce_env("OPERATE_ARTIFACT_DIR") or _default_artifact_dir()),
         max_steps=12 if max_steps_override is None else max_steps_override,
         timeout_ms=7_500 if timeout_ms_override is None else timeout_ms_override,
@@ -114,6 +110,19 @@ def doctor_checks(settings: RuntimeSettings) -> dict[str, tuple[bool, str]]:
         f"Artifact directory: {settings.artifact_dir}",
     )
     return checks
+
+
+def validate_model_name(value: str) -> str:
+    if value not in SUPPORTED_MODELS:
+        supported = ", ".join(SUPPORTED_MODELS)
+        raise ValidationError(
+            "This Gemini model is not supported.",
+            hint="Use a supported model configured by Operate.",
+            debug_message=(
+                f"Unsupported Gemini model '{value}'. Supported values: {supported}."
+            ),
+        )
+    return value
 
 
 def _coalesce_env(key: str) -> str | None:

@@ -37,12 +37,16 @@ class ArtifactLogger:
         self._events.append(event)
         return event
 
+    def preview_path(self) -> Path:
+        artifact_dir = Path(self._config.artifact_dir)
+        name = f"{self._started_at.strftime('%Y%m%d-%H%M%S')}-{_slugify(self._config.objective)}.json"
+        return artifact_dir / name
+
     def write(self, result: RunResult, error: RunError | None = None) -> Path:
         finished_at = utc_now()
         artifact_dir = Path(self._config.artifact_dir)
         artifact_dir.mkdir(parents=True, exist_ok=True)
-        name = f"{self._started_at.strftime('%Y%m%d-%H%M%S')}-{_slugify(self._config.objective)}.json"
-        path = artifact_dir / name
+        path = self.preview_path()
         result.artifact_path = path
         artifact = RunArtifact(
             objective=self._config.objective,

@@ -27,10 +27,47 @@ This keeps the control loop much smaller and more reliable than the previous scr
 
 ## Install
 
+This project supports two setup modes. They are not interchangeable.
+
+### Stable CLI Mode
+
+Use this when you want the installed `operate` command to be the primary interface.
+
 ```bash
-python -m pip install -e .[dev]
-python -m playwright install chromium
+uv sync --no-editable --group dev
+uv run playwright install chromium
+source .venv/bin/activate
 ```
+
+In this mode, the supported commands are:
+
+```bash
+operate --help
+operate run "Open example.com and summarize the landing page"
+pytest -q
+```
+
+### Editable Development Mode
+
+Use this when you are actively changing the code and want imports to resolve directly to the working tree.
+
+```bash
+uv sync --group dev
+uv run playwright install chromium
+source .venv/bin/activate
+```
+
+In editable mode, the most reliable entrypoint is the module form:
+
+```bash
+python -m operate.main --help
+python -m operate.main run "Open example.com and summarize the landing page"
+pytest -q
+```
+
+Do not assume `operate ...` is guaranteed in editable mode on every environment.
+
+If you prefer not to activate the environment, `uv run ...` remains a convenience wrapper.
 
 Set your Gemini key in the shell or a local `.env` file:
 
@@ -44,6 +81,21 @@ Supported runtime models:
 - `gemini-2.5-computer-use-preview`
 
 ## CLI
+
+Preferred command shape:
+
+```bash
+operate run [flags] "your objective"
+```
+
+Examples:
+
+```bash
+operate run --model gemini-3-flash-preview "Open example.com"
+operate run --profile-dir /tmp/operate-profile "Open example.com"
+operate run --artifact-dir /tmp/operate-artifacts "Open example.com"
+operate run --headless "Open example.com"
+```
 
 Run one objective:
 
@@ -80,6 +132,8 @@ Useful flags:
 - `--timeout-ms`
 
 Legacy top-level usage such as `operate --prompt ...` still works for one transition cycle and prints a deprecation warning.
+
+If you are in editable development mode, replace `operate ...` with `python -m operate.main ...` if the console script does not resolve correctly.
 
 ## Environment Variables
 
@@ -121,6 +175,33 @@ pytest -m live --run-live
 ```
 
 The integration tests use a local fixture site served during pytest and assert browser state with Playwright, not screenshots or OCR.
+
+## Troubleshooting
+
+### `operate --help` fails with `ModuleNotFoundError: No module named 'operate'`
+
+This usually means you are in an editable environment where Python is not loading the editable `.pth` hook that exposes the local `operate` package to the console script.
+
+Typical symptom:
+
+```bash
+operate --help
+```
+
+fails, but:
+
+```bash
+python -m operate.main --help
+```
+
+works from the repo root.
+
+If that happens:
+
+1. If you want the most reliable `operate ...` workflow, recreate the environment in stable CLI mode with `uv sync --no-editable --group dev`.
+2. If you want editable development mode, use `python -m operate.main ...` as the supported entrypoint.
+
+On macOS, this can be triggered when `.pth` files inside the virtualenv are marked hidden and CPython skips them during startup.
 
 ## Repository Layout
 

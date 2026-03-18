@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from operate.gemini_browser_agent import ScriptedPlanner, execute_run, find_element
+import json
+
+from operate.gemini_browser_agent import ScriptedPlanner, execute_run, find_element, prepare_profile_dir
 from operate.models import (
     DecisionAction,
     PlannerDecision,
@@ -165,3 +167,96 @@ def test_authenticated_flow(site_url, tmp_path):
     )
     assert result.status == RunStatus.SUCCESS
     assert result.final_title == "Dashboard"
+
+
+def test_prepare_profile_dir_uses_default_child_for_implicit_root(tmp_path):
+    profile_dir, cleanup_profile = prepare_profile_dir(
+        profile_root=tmp_path / "profiles",
+        profile_root_explicit=False,
+        fresh=False,
+        isolated=False,
+    )
+    assert profile_dir == tmp_path / "profiles" / "default"
+    assert cleanup_profile is False
+
+
+def test_prepare_profile_dir_uses_explicit_profile_path_verbatim(tmp_path):
+    explicit_profile = tmp_path / "custom-profile"
+    profile_dir, cleanup_profile = prepare_profile_dir(
+        profile_root=explicit_profile,
+        profile_root_explicit=True,
+        fresh=False,
+        isolated=False,
+    )
+    assert profile_dir == explicit_profile
+    assert cleanup_profile is False
+
+
+def test_prepare_profile_dir_creates_temp_profile_for_fresh_runs(tmp_path):
+    profile_root = tmp_path / "profiles"
+    profile_dir, cleanup_profile = prepare_profile_dir(
+        profile_root=profile_root,
+        profile_root_explicit=True,
+        fresh=True,
+        isolated=False,
+    )
+    assert profile_dir.parent == profile_root
+    assert profile_dir.name.startswith("operate-")
+    assert cleanup_profile is True
+
+
+def test_failure_result_preserves_last_page_metadata(site_url, tmp_path):
+    target_url = f"{site_url}/index.html"
+
+    def decide(request: PlannerRequest) -> PlannerDecision:
+        if request.snapshot.url == "about:blank":
+            return PlannerDecision(
+                rationale="Open the fixture page first.",
+                action=DecisionAction.NAVIGATE,
+                url=target_url,
+            )
+        return PlannerDecision(
+            rationale="Trigger a browser failure with a missing element.",
+            action=DecisionAction.CLICK,
+            element_id="op-missing",
+        )
+
+    result = execute_run(
+        config=make_config(tmp_path, "Open the fixture and click a missing element."),
+        planner=ScriptedPlanner(decide),
+    )
+
+    assert result.status == RunStatus.FAILURE
+    assert result.final_url == target_url
+    assert result.final_title == "Fixture Home"
+
+    payload = json.loads(result.artifact_path.read_text())
+    assert payload["result"]["final_url"] == target_url
+    assert payload["result"]["final_title"] == "Fixture Home"
+
+
+def test_success_artifact_includes_run_finished_event(site_url, tmp_path):
+    target_url = f"{site_url}/index.html"
+
+    def decide(request: PlannerRequest) -> PlannerDecision:
+        if request.snapshot.url == "about:blank":
+            return PlannerDecision(
+                rationale="Open the fixture home page.",
+                action=DecisionAction.NAVIGATE,
+                url=target_url,
+            )
+        return PlannerDecision(
+            rationale="The objective is complete.",
+            action=DecisionAction.FINISH,
+            summary="Reached the fixture home page.",
+        )
+
+    result = execute_run(
+        config=make_config(tmp_path, "Open the fixture home page."),
+        planner=ScriptedPlanner(decide),
+    )
+
+    payload = json.loads(result.artifact_path.read_text())
+    assert payload["events"][-1]["kind"] == "run.finished"
+    assert payload["events"][-1]["message"] == "Reached the fixture home page."
+    assert payload["events"][-1]["data"]["artifact_path"] == str(result.artifact_path)
