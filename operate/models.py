@@ -83,7 +83,7 @@ class PlannerDecision(BaseModel):
     text: str | None = None
     key: str | None = None
     clear_first: bool = True
-    timeout_ms: int = 5_000
+    timeout_ms: int | None = 5_000
     summary: str | None = None
 
     @model_validator(mode="after")
@@ -100,6 +100,8 @@ class PlannerDecision(BaseModel):
             raise ValueError("wait_for_text actions require text")
         if self.action == DecisionAction.WAIT_FOR_URL and self.text is None:
             raise ValueError("wait_for_url_contains actions require text")
+        if self.action in {DecisionAction.WAIT_FOR_TEXT, DecisionAction.WAIT_FOR_URL} and self.timeout_ms is None:
+            raise ValueError(f"{self.action.value} actions require timeout_ms")
         if self.action == DecisionAction.FINISH and not self.summary:
             raise ValueError("finish actions require summary")
         return self

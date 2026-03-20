@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from operate.gemini_browser_agent import ScriptedPlanner, execute_run, find_element, prepare_profile_dir
+from operate.exceptions import ModelError
 from operate.models import (
     DecisionAction,
     PlannerDecision,
@@ -260,3 +261,20 @@ def test_success_artifact_includes_run_finished_event(site_url, tmp_path):
     assert payload["events"][-1]["kind"] == "run.finished"
     assert payload["events"][-1]["message"] == "Reached the fixture home page."
     assert payload["events"][-1]["data"]["artifact_path"] == str(result.artifact_path)
+
+
+def test_failure_result_preserves_planner_retry_count(tmp_path):
+    def decide(_request: PlannerRequest) -> PlannerDecision:
+        raise ModelError("Gemini returned an invalid planner response.")
+
+    result = execute_run(
+        config=make_config(tmp_path, "Fail after exhausting planner retries."),
+        planner=ScriptedPlanner(decide),
+    )
+
+    assert result.status == RunStatus.FAILURE
+    assert result.retry_count == 2
+
+    payload = json.loads(result.artifact_path.read_text())
+    assert payload["result"]["retry_count"] == 2
+    assert [event["kind"] for event in payload["events"]].count("planner.retry") == 2

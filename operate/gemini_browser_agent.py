@@ -46,6 +46,8 @@ SYSTEM_PROMPT = textwrap.dedent(
     - Prefer browser-native actions over unnecessary waits.
     - Use element_id values exactly as provided in the snapshot.
     - Use finish only when the objective is complete or impossible.
+    - Finish actions must include a non-empty summary.
+    - Omit unused optional fields instead of returning null values.
     - Keep rationale short and concrete.
     """
 ).strip()
@@ -205,7 +207,15 @@ class GeminiBrowserPlanner:
         if not text:
             raise ModelError("Gemini returned an empty response.")
         try:
-            return PlannerDecision.model_validate_json(text)
+            payload = json.loads(text)
+        except Exception as exc:  # pragma: no cover - exact parser errors vary
+            raise ModelError(
+                "Gemini returned an invalid planner response.",
+                debug_message=f"Gemini returned invalid planner JSON: {text}",
+            ) from exc
+        try:
+            payload = _normalize_planner_payload(payload)
+            return PlannerDecision.model_validate(payload)
         except Exception as exc:  # pragma: no cover - exact parser errors vary
             raise ModelError(
                 "Gemini returned an invalid planner response.",
@@ -464,6 +474,7 @@ def execute_run(
             f"Planner did not finish within {config.max_steps} steps."
         )
     except OperateError as exc:
+        retries = max(retries, getattr(exc, "retry_count", retries))
         logger.log(
             "run.failed",
             str(exc),
@@ -521,6 +532,7 @@ def _decide_with_retries(
                     },
                 )
     if last_error is not None:
+        setattr(last_error, "retry_count", retries)
         raise last_error
     raise ModelError(
         "Gemini request failed.",
@@ -605,6 +617,20 @@ def _current_page_metadata(
     except Exception:
         pass
     return url, title
+
+
+def _normalize_planner_payload(payload: Any) -> Any:
+    if not isinstance(payload, dict):
+        return payload
+
+    action = payload.get("action")
+    if action == DecisionAction.FINISH.value:
+        if not payload.get("summary") and payload.get("rationale"):
+            payload["summary"] = payload["rationale"]
+        if payload.get("timeout_ms") is None:
+            payload.pop("timeout_ms", None)
+
+    return payload
 
 
 def build_smoke_planner(smoke_url: str) -> ScriptedPlanner:

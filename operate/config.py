@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from operate.exceptions import ConfigError, ValidationError
 
 DEFAULT_MODEL = "gemini-3-flash-preview"
-FALLBACK_MODEL = "gemini-flash-lite-latest"
+FALLBACK_MODEL = "gemini-2.5-computer-use-preview"
 SUPPORTED_MODELS = (
     "gemini-3-flash-preview",
     "gemini-2.5-computer-use-preview",

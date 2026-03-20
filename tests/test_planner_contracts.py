@@ -53,6 +53,36 @@ def test_gemini_planner_parses_valid_json():
     assert decision.url == "https://example.com"
 
 
+def test_gemini_planner_normalizes_finish_without_summary():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(
+            FakeResponse(
+                '{"rationale":"The page is already open.","action":"finish"}'
+            )
+        ),
+    )
+    decision = planner.decide(sample_request())
+    assert decision.action.value == "finish"
+    assert decision.summary == "The page is already open."
+
+
+def test_gemini_planner_accepts_finish_with_null_timeout():
+    planner = GeminiBrowserPlanner(
+        api_key="test-key",
+        model="gemini-3-flash-preview",
+        client=FakeClient(
+            FakeResponse(
+                '{"rationale":"The page is already open.","action":"finish","summary":"Opened the page.","timeout_ms":null}'
+            )
+        ),
+    )
+    decision = planner.decide(sample_request())
+    assert decision.action.value == "finish"
+    assert decision.summary == "Opened the page."
+
+
 def test_gemini_planner_rejects_invalid_json():
     planner = GeminiBrowserPlanner(
         api_key="test-key",

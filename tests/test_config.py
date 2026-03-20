@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from operate.config import DEFAULT_MODEL, load_settings
+from operate.config import DEFAULT_MODEL, FALLBACK_MODEL, load_settings
 from operate.exceptions import ConfigError, ValidationError
 
 
 def test_load_settings_reads_env(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     settings = load_settings(require_api_key=True)
     assert settings.gemini_api_key == "test-key"
@@ -16,13 +17,15 @@ def test_load_settings_reads_env(monkeypatch, tmp_path):
 
 def test_load_settings_accepts_fallback_model(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    settings = load_settings(require_api_key=True, model_override="gemini-flash-lite-latest")
-    assert settings.model == "gemini-flash-lite-latest"
+    settings = load_settings(require_api_key=True, model_override=FALLBACK_MODEL)
+    assert settings.model == FALLBACK_MODEL
 
 
 def test_load_settings_requires_api_key(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(ConfigError) as exc_info:
         load_settings(require_api_key=True)
@@ -32,6 +35,7 @@ def test_load_settings_requires_api_key(monkeypatch, tmp_path):
 
 def test_load_settings_rejects_unsupported_model(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     with pytest.raises(ValidationError) as exc_info:
         load_settings(require_api_key=True, model_override="gemini-does-not-exist")
@@ -41,6 +45,7 @@ def test_load_settings_rejects_unsupported_model(monkeypatch, tmp_path):
 
 def test_load_settings_allows_invalid_model_when_validation_is_disabled(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("OPERATE_MODEL", "gemini-does-not-exist")
     settings = load_settings(require_api_key=False, validate_model=False)
     assert settings.model == "gemini-does-not-exist"
@@ -48,6 +53,7 @@ def test_load_settings_allows_invalid_model_when_validation_is_disabled(monkeypa
 
 def test_load_settings_marks_explicit_profile_root(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("OPERATE_PROFILE_DIR", str(tmp_path / "custom-profile"))
     settings = load_settings(require_api_key=False)
     assert settings.profile_root == tmp_path / "custom-profile"
