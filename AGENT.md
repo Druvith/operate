@@ -1,4 +1,4 @@
-# Self-Operating Computer Agent Guide
+# Operate Agent Guide
 
 ## Build, Test, and Run
 - Run the CLI: `operate` or `python -m operate.main`

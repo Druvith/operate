@@ -1,92 +1,105 @@
-# Self-Operating Computer
+# Operate
 
-> A Gemini-powered browser agent with a polished CLI, managed Chromium runtime, and deterministic local test harness.
+> A browser agent built for control, not theater.
 
-## What Changed
+## What Operate Is
 
-This refactor narrows the project to a **browser-first workflow**:
+Operate is a browser-first runtime that keeps the agent loop small:
+inspect the page, choose one action, execute it, record the result.
 
-- Gemini-only runtime
+It is designed to be precise, inspectable, and easy to debug:
+
+- Gemini-only planning
 - Playwright-managed Chromium
-- Rich-powered CLI
+- One validated JSON action per turn
 - Structured JSON artifacts for every run
-- Deterministic pytest coverage for browser flows
+- Deterministic pytest coverage around the browser loop
 
-The old OCR, desktop-click automation, FastAPI server, Docker headless mode, voice input, YOLO labeling, and quiz/database tooling are intentionally removed.
+Operate is not a general desktop agent. It focuses on the browser and keeps the runtime narrow on purpose.
 
-## Runtime Model
+## Why It Exists
 
-The agent now works by combining:
+Most agent demos optimize for spectacle: screenshots, vague planning, broad claims, and behavior that is hard to inspect when it fails.
 
-1. a structured browser snapshot from Playwright
-2. a Gemini planner that returns one validated JSON action per turn
-3. a browser executor that performs the action and refreshes the snapshot
-4. an artifact logger that records the run as JSON
+Operate takes the opposite approach. The runtime is intentionally small enough to understand, the action space is typed, and every run leaves behind an artifact you can inspect afterward.
 
-This keeps the control loop much smaller and more reliable than the previous screenshot/OCR path.
+## How It Works
 
-## Install
+Each run follows the same small control loop:
 
-This project supports two setup modes. They are not interchangeable.
+1. Capture a structured browser snapshot from Playwright.
+2. Send the snapshot, objective, and recent events to Gemini.
+3. Receive exactly one validated action.
+4. Execute the action in Chromium.
+5. Refresh the snapshot and repeat until the agent finishes or fails.
 
-### Stable CLI Mode
+This design favors control over illusion. The runtime stays small, failures are easier to reason about, and the browser loop is testable without pretending to be a full desktop operating agent.
 
-Use this when you want the installed `operate` command to be the primary interface.
+## Platform
+
+This release is macOS-first.
+
+Playwright still works on many non-macOS setups, but Operate is optimized and smoke-tested around the macOS workflow. Treat other platforms as best-effort unless you verify them yourself.
+
+## Quick Start
+
+Use this path if you want the standard `operate` workflow with the fewest surprises.
 
 ```bash
 uv sync --no-editable --group dev
 uv run playwright install chromium
 source .venv/bin/activate
-```
-
-In this mode, the supported commands are:
-
-```bash
-operate --help
+export GEMINI_API_KEY=your_key_here
 operate run "Open example.com and summarize the landing page"
-pytest -q
 ```
 
-### Editable Development Mode
-
-Use this when you are actively changing the code and want imports to resolve directly to the working tree.
-
-```bash
-uv sync --group dev
-uv run playwright install chromium
-source .venv/bin/activate
-```
-
-In editable mode, the most reliable entrypoint is the module form:
-
-```bash
-python -m operate.main --help
-python -m operate.main run "Open example.com and summarize the landing page"
-pytest -q
-```
-
-Do not assume `operate ...` is guaranteed in editable mode on every environment.
-
-If you prefer not to activate the environment, `uv run ...` remains a convenience wrapper.
-
-Set your Gemini key in the shell or a local `.env` file:
+If you prefer a local `.env` file instead of exporting the key in your shell:
 
 ```bash
 GEMINI_API_KEY=your_key_here
 ```
 
-Supported runtime models:
+## Development Setup
 
-- `gemini-3-flash-preview` (default)
-- `gemini-2.5-computer-use-preview`
+Use editable mode when you are changing the runtime itself and want imports to resolve directly to the working tree.
+
+```bash
+uv sync --group dev
+uv run playwright install chromium
+source .venv/bin/activate
+python -m operate.main run "Open example.com and summarize the landing page"
+```
+
+In editable mode, `python -m operate.main ...` is the reliable path.
+Do not build your workflow around `operate ...` always resolving correctly in editable environments.
+
+If you do not want to activate the environment, `uv run ...` also works as a wrapper.
 
 ## CLI
 
-Preferred command shape:
+Operate exposes four surfaces:
 
 ```bash
 operate run [flags] "your objective"
+operate chat
+operate doctor
+operate smoke
 ```
+
+`run` is the main path. It opens the browser loop for a single objective.
+`chat` repeats that loop interactively across multiple objectives.
+`doctor` checks the local runtime shape without pretending everything is valid.
+`smoke` exercises the packaged fixture with a deterministic scripted planner.
+
+The flags that matter most in practice are:
+
+- `--model`
+- `--fresh`
+- `--headless`
+- `--profile-dir`
+- `--artifact-dir`
+- `--max-steps`
+- `--timeout-ms`
 
 Examples:
 
@@ -97,54 +110,48 @@ operate run --artifact-dir /tmp/operate-artifacts "Open example.com"
 operate run --headless "Open example.com"
 ```
 
-Run one objective:
+Legacy top-level usage such as `operate --prompt ...` still works temporarily and prints a deprecation warning. The real interface is `operate run ...`.
 
-```bash
-operate run "Open example.com and summarize the landing page"
-```
+If you are working in editable mode and the console script fails, replace `operate ...` with `python -m operate.main ...`.
 
-Open chat mode:
+## Configuration
 
-```bash
-operate chat
-```
+Operate resolves runtime settings in a predictable order:
 
-Inspect the environment:
+1. explicit CLI or function override
+2. environment variable
+3. built-in default
 
-```bash
-operate doctor
-```
+Environment variables:
 
-Run the deterministic smoke check:
+- `GEMINI_API_KEY`: required for `run` and `chat`
+- `OPERATE_MODEL`: optional runtime model override
+- `OPERATE_PROFILE_DIR`: optional browser profile root
+- `OPERATE_ARTIFACT_DIR`: optional artifact directory
 
-```bash
-operate smoke
-```
+Built-in defaults:
 
-Useful flags:
+- profiles: `~/.operate/profiles`
+- artifacts: `~/.operate/artifacts`
+- model: `gemini-3-flash-preview`
 
-- `--model`
-- `--fresh`
-- `--headless`
-- `--profile-dir`
-- `--artifact-dir`
-- `--max-steps`
-- `--timeout-ms`
+Supported runtime models:
 
-Legacy top-level usage such as `operate --prompt ...` still works for one transition cycle and prints a deprecation warning.
+- `gemini-3-flash-preview`
+- `gemini-2.5-computer-use-preview`
+- `gemini-flash-latest`
+- `gemini-pro-latest`
 
-If you are in editable development mode, replace `operate ...` with `python -m operate.main ...` if the console script does not resolve correctly.
+Operational notes:
 
-## Environment Variables
-
-- `GEMINI_API_KEY`
-- `OPERATE_MODEL`
-- `OPERATE_PROFILE_DIR`
-- `OPERATE_ARTIFACT_DIR`
+- `operate smoke` does not require a Gemini API key.
+- `operate doctor` reports invalid model configuration instead of aborting on it.
 
 ## Artifacts
 
-Every run writes a JSON artifact under `~/.operate/artifacts` by default. Each artifact includes:
+Every run writes a JSON artifact under `~/.operate/artifacts` by default.
+
+Each artifact includes:
 
 - objective
 - model
@@ -152,35 +159,39 @@ Every run writes a JSON artifact under `~/.operate/artifacts` by default. Each a
 - browser metadata
 - ordered event stream
 - final result
-- failure category when applicable
+- structured error details when a run fails
+
+Artifacts are not an afterthought. They are the main record of what the planner saw, what it decided, and how the browser state changed over time.
 
 ## Testing
 
-Default test run:
+Operate is tested around the browser loop, not around screenshots or hand-wavy demos.
+
+Run the default suite:
 
 ```bash
 pytest -q
 ```
 
-Run only non-live tests explicitly:
+Run only deterministic, non-live tests:
 
 ```bash
-pytest -m "not live"
+pytest -m "not live" -q
 ```
 
-Run the macOS live smoke:
+Run the macOS live smoke test:
 
 ```bash
 pytest -m live --run-live
 ```
 
-The integration tests use a local fixture site served during pytest and assert browser state with Playwright, not screenshots or OCR.
+The integration suite uses a local fixture site served during pytest and asserts browser state with Playwright. The goal is to prove the loop is stable and inspectable, not to simulate arbitrary desktop behavior.
 
 ## Troubleshooting
 
 ### `operate --help` fails with `ModuleNotFoundError: No module named 'operate'`
 
-This usually means you are in an editable environment where Python is not loading the editable `.pth` hook that exposes the local `operate` package to the console script.
+This usually means you are in an editable environment where the console script is not resolving the working tree correctly.
 
 Typical symptom:
 
@@ -196,21 +207,20 @@ python -m operate.main --help
 
 works from the repo root.
 
-If that happens:
+Use one of these fixes:
 
-1. If you want the most reliable `operate ...` workflow, recreate the environment in stable CLI mode with `uv sync --no-editable --group dev`.
-2. If you want editable development mode, use `python -m operate.main ...` as the supported entrypoint.
+1. For the most reliable `operate ...` workflow, recreate the environment in non-editable mode with `uv sync --no-editable --group dev`.
+2. For editable development, use `python -m operate.main ...` as the supported entrypoint.
 
-On macOS, this can be triggered when `.pth` files inside the virtualenv are marked hidden and CPython skips them during startup.
+On macOS, one trigger for this is hidden `.pth` files inside the virtualenv being skipped during Python startup.
+
+If you are actively developing Operate, default to `python -m operate.main ...` and treat the console script as a packaging convenience rather than the ground truth.
 
 ## Repository Layout
 
-- `operate/cli.py`: command parsing and Rich UI
-- `operate/config.py`: environment and model validation
-- `operate/gemini_browser_agent.py`: planner, managed browser, smoke planner
-- `operate/artifacts.py`: structured event and artifact writing
-- `tests/`: deterministic unit and browser integration tests
-
-## Platform Notes
-
-This release is **macOS-first**. Browser automation is implemented with Playwright and still works well on many non-macOS setups, but the product target and live smoke coverage focus on macOS.
+- `operate/cli.py`: command dispatch and the live terminal view of a run
+- `operate/config.py`: model allowlist, env loading, and runtime defaults
+- `operate/gemini_browser_agent.py`: the browser loop itself: snapshot, plan, execute, repeat
+- `operate/artifacts.py`: structured event logging and final run artifacts
+- `operate/models.py`: typed contracts for planner actions, browser state, and run results
+- `tests/`: unit, contract, and deterministic browser-loop coverage

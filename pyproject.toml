@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "self-operating-computer"
 version = "2.0.0"
-description = "A Gemini-powered browser agent with a polished CLI and deterministic test harness."
+description = "Operate: a browser-first agent with typed actions, inspectable artifacts, and a runtime small enough to debug."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
