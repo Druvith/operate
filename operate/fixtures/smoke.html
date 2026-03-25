@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Operate Smoke Test</title>
+    <style>
+      body {
+        font-family: Helvetica, Arial, sans-serif;
+        margin: 48px auto;
+        max-width: 720px;
+        padding: 0 24px;
+        color: #162230;
+        background: #f6f3ed;
+      }
+      .card {
+        background: #fffdf8;
+        border: 2px solid #162230;
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: 12px 12px 0 #d6c6a3;
+      }
+      h1 {
+        margin-top: 0;
+        font-size: 2.4rem;
+      }
+      label,
+      button {
+        display: block;
+        margin-top: 16px;
+      }
+      input {
+        width: 100%;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid #162230;
+        font-size: 1rem;
+      }
+      button {
+        background: #162230;
+        color: #fffdf8;
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #result {
+        margin-top: 16px;
+        min-height: 28px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <section class="card">
+      <h1>Operate Smoke Test</h1>
+      <p>Fill the form and submit it to verify the browser agent loop.</p>
+      <label for="name">Name</label>
+      <input id="name" name="name" placeholder="Enter your name" />
+      <button id="submit" type="button">Submit</button>
+      <p id="result" aria-live="polite"></p>
+    </section>
+    <script>
+      const button = document.getElementById("submit");
+      const input = document.getElementById("name");
+      const result = document.getElementById("result");
+      button.addEventListener("click", () => {
+        if (input.value.trim()) {
+          result.textContent = `Smoke test passed for ${input.value.trim()}`;
+        } else {
+          result.textContent = "Please enter a name first";
+        }
+      });
+    </script>
+  </body>
+</html>

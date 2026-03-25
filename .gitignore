@@ -122,6 +122,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.uv-cache/
 env/
 venv/
 ENV/
@@ -160,6 +161,9 @@ cython_debug/
 #.idea/
 
 .DS_Store
+.operate/
+.qodo/
+/artifacts/
 
 # Avoid sending testing screenshots up
 
@@ -175,8 +179,11 @@ logs/
 prompt_for_llm.md
 test_gemini_output.py
 tests.md
+scratch/
+/prompts_test/
 
 # Redis database file
 dump.rdb
 debug/
 Procfile.worker
+playground/tui-prototype/

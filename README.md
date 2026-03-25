@@ -1,186 +1,226 @@
-# Self-Operating Computer Framework
+# Operate
 
-> An experimental framework to enable multimodal models to operate a computer for both open-ended tasks and automated end-to-end testing.
+> A browser agent built for control, not theater.
 
-<!-- TODO: Record and replace with a GIF of the agent in action -->
-![Agent Demo](https://raw.githubusercontent.com/otherside-research/self-operating-computer/main/readme/hero.gif)
+## What Operate Is
 
-The Self-Operating Computer Framework is a project that lets you control a computer using natural language. By leveraging multimodal vision models, the agent can "see" the screen and interact with GUI elements, just like a human. This opens up possibilities for general computer automation and provides a novel way to conduct true end-to-end testing for web and desktop applications.
+Operate is a browser-first runtime that keeps the agent loop small:
+inspect the page, choose one action, execute it, record the result.
 
-## Core Features
+It is designed to be precise, inspectable, and easy to debug:
 
-- 🤖 **Natural Language Control:** Operate your computer by giving it plain English objectives.
-- 🔬 **Multimodal Vision:** The agent sees your screen and understands the UI to decide its next action.
-- 🧪 **E2E Testing Agent:** A built-in server to run automated, browser-based, and desktop application tests via a simple API.
-- 🔌 **Extensible:** Designed to be compatible with various multimodal models.
+- Gemini-only planning
+- Playwright-managed Chromium
+- One validated JSON action per turn
+- Structured JSON artifacts for every run
+- Deterministic pytest coverage around the browser loop
+
+Operate is not a general desktop agent. It focuses on the browser and keeps the runtime narrow on purpose.
+
+## Why It Exists
+
+Most agent demos optimize for spectacle: screenshots, vague planning, broad claims, and behavior that is hard to inspect when it fails.
+
+Operate takes the opposite approach. The runtime is intentionally small enough to understand, the action space is typed, and every run leaves behind an artifact you can inspect afterward.
 
 ## How It Works
 
-The agent operates on a simple yet powerful "See, Think, Act" loop. Here’s a step-by-step breakdown of the internal workflow:
+Each run follows the same small control loop:
 
-1.  **Objective Received:** The agent starts with a high-level objective from the user.
+1. Capture a structured browser snapshot from Playwright.
+2. Send the snapshot, objective, and recent events to Gemini.
+3. Receive exactly one validated action.
+4. Execute the action in Chromium.
+5. Refresh the snapshot and repeat until the agent finishes or fails.
 
-2.  **See the Screen:** The agent takes a screenshot of the current screen to get a visual representation of the user interface.
+This design favors control over illusion. The runtime stays small, failures are easier to reason about, and the browser loop is testable without pretending to be a full desktop operating agent.
 
-3.  **Extract UI Text with OCR:** This is a critical step. The agent uses **EasyOCR** to scan the screenshot and extract all visible text along with its precise coordinates on the screen. This gives the model a machine-readable understanding of the UI, complementing the visual data.
+## Platform
 
-4.  **Think and Decide:** The agent sends the screenshot, the extracted OCR data, and the original objective to a multimodal AI model (like Gemini). It asks the model, "Based on the screen, the text elements available, and my goal, what is the single next action I should take?"
+This release is macOS-first.
 
-5.  **Act on the UI:** The model responds with a specific command, such as `click`, `write`, or `press`. The agent then uses GUI automation libraries to execute this command, for example, clicking on coordinates provided by the OCR data or typing text into a field.
+Playwright still works on many non-macOS setups, but Operate is optimized and smoke-tested around the macOS workflow. Treat other platforms as best-effort unless you verify them yourself.
 
-6.  **Loop Until Done:** The cycle repeats—capturing the screen, extracting text, thinking, and acting—until the model determines the objective is complete and returns a `done` command.
+## Quick Start
 
-![Agent Loop Diagram](readme/agent_loop.png) 
----
-
-## Mode 1: General Purpose Agent
-
-This mode allows you to use the agent for open-ended tasks on your computer. You can ask it to perform tasks, browse the web, or interact with applications.
-
-### Installation
-
-The agent is run from source. Follow these steps to get started:
-
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/your-username/self-operating-computer.git
-    cd self-operating-computer
-    ```
-
-2.  **Install dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-3.  **Set up API Keys:**
-    You will need an API key from a supported multimodal model provider (e.g., Google, OpenAI). Create a `.env` file in the project root:
-    ```bash
-    cp .env.example .env
-    ```
-    Then, open the `.env` file and add your API key:
-    ```
-    GOOGLE_API_KEY="your_google_api_key_here"
-    # or
-    # OPENAI_API_KEY="your_openai_api_key_here"
-    ```
-
-### Usage
-
-Run the agent from your terminal using the `operate` command. You must specify which model to use.
-
-**Default Interactive Mode**
-
-This will prompt you to enter an objective in the terminal.
+Use this path if you want the standard `operate` workflow with the fewest surprises.
 
 ```bash
-operate --model gemini-2.5-flash
+uv sync --no-editable --group dev
+uv run playwright install chromium
+source .venv/bin/activate
+export GEMINI_API_KEY=your_key_here
+operate run "Open example.com and summarize the landing page"
 ```
 
-**Direct Prompt Mode**
-
-Execute a specific objective directly from the command line.
+If you prefer a local `.env` file instead of exporting the key in your shell:
 
 ```bash
-operate --model gemini-2.5-flash --prompt "Look up today's weather in San Francisco and write it in a new text file on the desktop."
+GEMINI_API_KEY=your_key_here
 ```
 
----
+## Development Setup
 
-## Mode 2: End-to-End Testing Agent
-
-This mode runs a dedicated API server, allowing you to programmatically run UI tests for both web and desktop applications.
-
-### How It Works
-
-The testing agent uses a simple, robust architecture:
-- An **API Server (FastAPI)** accepts test requests.
-- A **Job Queue** holds incoming tests.
-- A single **Worker Thread** picks up jobs from the queue and runs them one at a time. This sequential execution is critical to prevent multiple tests from fighting for control of the mouse and keyboard.
-
-### Setup & Running the Server
-
-After following the main installation steps, you can start the server.
-
-**Important:** The server must be run from a terminal that has access to the computer's graphical user interface (GUI). Do not run it in a headless environment.
+Use editable mode when you are changing the runtime itself and want imports to resolve directly to the working tree.
 
 ```bash
-python -m uvicorn api.main:app
+uv sync --group dev
+uv run playwright install chromium
+source .venv/bin/activate
+python -m operate.main run "Open example.com and summarize the landing page"
 ```
 
-The server will start, along with the background worker thread. You will see logs from the agent in this terminal window.
+In editable mode, `python -m operate.main ...` is the reliable path.
+Do not build your workflow around `operate ...` always resolving correctly in editable environments.
 
-### API Usage
+If you do not want to activate the environment, `uv run ...` also works as a wrapper.
 
-**1. Submit a Test**
+## CLI
 
-Send a `POST` request to the `/api/tests` endpoint with your test objective.
+Operate exposes four surfaces:
 
-- **Endpoint:** `POST /api/tests`
-- **Body:** `{"objective": "Your test objective here"}`
-
-**Example (Web):**
 ```bash
-curl -X POST -H "Content-Type: application/json" \
-  -d '{"objective": "Go to github.com, search for 'self-operating-computer', and open the first result."}' \
-  http://127.0.0.1:8000/api/tests
+operate run [flags] "your objective"
+operate chat
+operate doctor
+operate smoke
 ```
 
-**Example (Desktop):**
+`run` is the main path. It opens the browser loop for a single objective.
+`chat` repeats that loop interactively across multiple objectives.
+`doctor` checks the local runtime shape without pretending everything is valid.
+`smoke` exercises the packaged fixture with a deterministic scripted planner.
+
+The flags that matter most in practice are:
+
+- `--model`
+- `--fresh`
+- `--headless`
+- `--profile-dir`
+- `--artifact-dir`
+- `--max-steps`
+- `--timeout-ms`
+
+Examples:
+
 ```bash
-curl -X POST -H "Content-Type: application/json" \
-  -d '{"objective": "Open the system settings, go to the display section, and check if night mode is enabled."}' \
-  http://127.0.0.1:8000/api/tests
+operate run --model gemini-3.1-flash-lite-preview "Open example.com"
+operate run --profile-dir /tmp/operate-profile "Open example.com"
+operate run --artifact-dir /tmp/operate-artifacts "Open example.com"
+operate run --headless "Open example.com"
 ```
 
-The API will immediately respond with a `job_id`.
+Legacy top-level usage such as `operate --prompt ...` still works temporarily and prints a deprecation warning. The real interface is `operate run ...`.
 
-**2. Check the Result**
+If you are working in editable mode and the console script fails, replace `operate ...` with `python -m operate.main ...`.
 
-Send a `GET` request to the `/api/tests/{job_id}` endpoint to check the status and result of your test.
+## Configuration
 
-- **Endpoint:** `GET /api/tests/{your_job_id}`
+Operate resolves runtime settings in a predictable order:
 
-**Example:**
+1. explicit CLI or function override
+2. environment variable
+3. built-in default
+
+Environment variables:
+
+- `GEMINI_API_KEY`: required for `run` and `chat`
+- `OPERATE_MODEL`: optional runtime model override
+- `OPERATE_PROFILE_DIR`: optional browser profile root
+- `OPERATE_ARTIFACT_DIR`: optional artifact directory
+
+Built-in defaults:
+
+- profiles: `~/.operate/profiles`
+- artifacts: `~/.operate/artifacts`
+- model: `gemini-3.1-flash-lite-preview`
+
+Supported runtime models:
+
+- `gemini-3.1-flash-lite-preview`
+- `gemini-3-flash-preview`
+- `gemini-flash-latest`
+- `gemini-pro-latest`
+
+Operational notes:
+
+- `operate smoke` does not require a Gemini API key.
+- `operate doctor` reports invalid model configuration instead of aborting on it.
+
+## Artifacts
+
+Every run writes a JSON artifact under `~/.operate/artifacts` by default.
+
+Each artifact includes:
+
+- objective
+- model
+- mode
+- browser metadata
+- ordered event stream
+- final result
+- structured error details when a run fails
+
+Artifacts are not an afterthought. They are the main record of what the planner saw, what it decided, and how the browser state changed over time.
+
+## Testing
+
+Operate is tested around the browser loop, not around screenshots or hand-wavy demos.
+
+Run the default suite:
+
 ```bash
-curl http://127.0.0.1:8000/api/tests/your_job_id_here
+pytest -q
 ```
 
-The response will include the status (`QUEUED`, `RUNNING`, `SUCCESS`, or `FAILURE`) and the final result.
+Run only deterministic, non-live tests:
 
----
-
-## Mode 3: Headless Testing Agent (Docker)
-
-This mode allows you to run the testing agent in a headless environment inside a Docker container. This is ideal for automated testing in a CI/CD pipeline.
-
-### Setup & Running the Container
-
-1.  **Build the Docker image:**
-    ```bash
-    docker build -t my-testing-agent .
-    ```
-
-2.  **Run the Docker container:**
-    ```bash
-    docker run -d -p 8000:8000 --name my-testing-agent my-testing-agent
-    ```
-
-### API Usage
-
-Interacting with the headless agent is the same as the local testing agent. You send a `POST` request to the `/api/tests` endpoint with your objective.
-
-**Example:**
 ```bash
-curl -X POST -H "Content-Type: application/json" \
-  -d '{"objective": "Open the firefox-esr browser and navigate to test.bofez.com. After the page has loaded, verify that the page is open and then complete the objective."}' \
-  http://127.0.0.1:8000/api/tests
+pytest -m "not live" -q
 ```
 
-You can then check the status of the job using the `GET /api/tests/{job_id}` endpoint as described in Mode 2.
+Run the macOS live smoke test:
 
-### Limitations & Best Practices
+```bash
+pytest -m live --run-live
+```
 
-- **Sequential Execution Only:** The system is designed to run one test at a time. It is not a solution for high-concurrency, parallel test execution.
-- **No Headless/CI/CD Support:** The agent requires a real desktop environment with GUI access. It **cannot** run in a standard headless Linux container used by most CI/CD platforms (like GitHub Actions).
-- **Environment Brittleness:** Tests interact with the screen directly, so they can be sensitive to screen resolution, OS theme (light/dark mode), and the initial state of applications. A test written on one machine may need adjustments to run reliably on another.
-- **Keep Objectives Focused:** For best results, write clear and specific objectives that target a single goal. Avoid long, complex, multi-part tests in a single objective.
+The integration suite uses a local fixture site served during pytest and asserts browser state with Playwright. The goal is to prove the loop is stable and inspectable, not to simulate arbitrary desktop behavior.
+
+## Troubleshooting
+
+### `operate --help` fails with `ModuleNotFoundError: No module named 'operate'`
+
+This usually means you are in an editable environment where the console script is not resolving the working tree correctly.
+
+Typical symptom:
+
+```bash
+operate --help
+```
+
+fails, but:
+
+```bash
+python -m operate.main --help
+```
+
+works from the repo root.
+
+Use one of these fixes:
+
+1. For the most reliable `operate ...` workflow, recreate the environment in non-editable mode with `uv sync --no-editable --group dev`.
+2. For editable development, use `python -m operate.main ...` as the supported entrypoint.
+
+On macOS, one trigger for this is hidden `.pth` files inside the virtualenv being skipped during Python startup.
+
+If you are actively developing Operate, default to `python -m operate.main ...` and treat the console script as a packaging convenience rather than the ground truth.
+
+## Repository Layout
+
+- `operate/cli.py`: command dispatch and the live terminal view of a run
+- `operate/config.py`: model allowlist, env loading, and runtime defaults
+- `operate/gemini_browser_agent.py`: the browser loop itself: snapshot, plan, execute, repeat
+- `operate/artifacts.py`: structured event logging and final run artifacts
+- `operate/models.py`: typed contracts for planner actions, browser state, and run results
+- `tests/`: unit, contract, and deterministic browser-loop coverage
