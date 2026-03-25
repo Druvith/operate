@@ -6,6 +6,11 @@ from operate.config import DEFAULT_MODEL, FALLBACK_MODEL, load_settings
 from operate.exceptions import ConfigError, ValidationError
 
 
+def test_model_constants_reflect_new_primary_and_fallback():
+    assert DEFAULT_MODEL == "gemini-3.1-flash-lite-preview"
+    assert FALLBACK_MODEL == "gemini-3-flash-preview"
+
+
 def test_load_settings_reads_env(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)

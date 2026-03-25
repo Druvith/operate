@@ -48,7 +48,8 @@ SYSTEM_PROMPT = textwrap.dedent(
     - Use finish only when the objective is complete or impossible.
     - Finish actions must include a non-empty summary.
     - Omit unused optional fields instead of returning null values.
-    - Keep rationale short and concrete.
+    - Return only the JSON object.
+    - Keep rationale to one short sentence.
     """
 ).strip()
 
@@ -198,12 +199,23 @@ class GeminiBrowserPlanner:
                     response_mime_type="application/json",
                     response_schema=PlannerDecision,
                     temperature=0.15,
-                    max_output_tokens=512,
+                    max_output_tokens=1024,
                 ),
             )
         except Exception as exc:
             raise _translate_gemini_error(exc) from exc
+        parsed = getattr(response, "parsed", None)
         text = getattr(response, "text", None)
+        if parsed is not None:
+            try:
+                payload = _normalize_planner_payload(_coerce_planner_payload(parsed))
+                return PlannerDecision.model_validate(payload)
+            except Exception as exc:  # pragma: no cover - exact parser errors vary
+                debug_payload = _debug_planner_payload(parsed)
+                raise ModelError(
+                    "Gemini returned an invalid planner response.",
+                    debug_message=f"Gemini returned invalid planner JSON: {debug_payload}",
+                ) from exc
         if not text:
             raise ModelError("Gemini returned an empty response.")
         try:
@@ -246,6 +258,13 @@ class ManagedBrowser:
             raise BrowserError("Browser page is not available.")
         return self._page
 
+    @property
+    def is_open(self) -> bool:
+        return any(
+            item is not None
+            for item in (self._playwright, self._browser, self._context, self._page)
+        )
+
     def __enter__(self) -> "ManagedBrowser":
         self.start()
         return self
@@ -254,21 +273,28 @@ class ManagedBrowser:
         self.close()
 
     def start(self) -> None:
-        self._config.profile_dir.mkdir(parents=True, exist_ok=True)
-        self._playwright = sync_playwright().start()
-        if self._config.isolated:
-            self._browser = self._playwright.chromium.launch(headless=self._config.headless)
-            self._context = self._browser.new_context()
-        else:
-            self._context = self._playwright.chromium.launch_persistent_context(
-                str(self._config.profile_dir),
-                headless=self._config.headless,
-            )
-        self._context.set_default_timeout(self._config.timeout_ms)
-        self._context.on("page", self._handle_new_page)
-        self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
-        if self.page.url == "about:blank":
-            self.page.goto("about:blank")
+        try:
+            self._config.profile_dir.mkdir(parents=True, exist_ok=True)
+            self._playwright = sync_playwright().start()
+            if self._config.isolated:
+                self._browser = self._playwright.chromium.launch(headless=self._config.headless)
+                self._context = self._browser.new_context()
+            else:
+                self._context = self._playwright.chromium.launch_persistent_context(
+                    str(self._config.profile_dir),
+                    headless=self._config.headless,
+                )
+            self._context.set_default_timeout(self._config.timeout_ms)
+            self._context.on("page", self._handle_new_page)
+            self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
+            if self.page.url == "about:blank":
+                self.page.goto("about:blank")
+        except OperateError:
+            self._safe_close()
+            raise
+        except Exception as exc:
+            self._safe_close()
+            raise _translate_browser_error(exc, context="startup") from exc
 
     def close(self) -> None:
         if self._context is not None:
@@ -283,52 +309,58 @@ class ManagedBrowser:
         self._page = None
 
     def snapshot(self) -> BrowserSnapshot:
-        data = self.page.evaluate(SNAPSHOT_SCRIPT)
-        return BrowserSnapshot.model_validate(data)
+        try:
+            data = self.page.evaluate(SNAPSHOT_SCRIPT)
+            return BrowserSnapshot.model_validate(data)
+        except OperateError:
+            raise
+        except Exception as exc:
+            raise _translate_browser_error(exc, context="snapshot") from exc
 
     def execute(self, decision: PlannerDecision) -> BrowserSnapshot:
-        if decision.action == DecisionAction.NAVIGATE:
-            self.page.goto(decision.url or "", wait_until="domcontentloaded")
-            self._settle()
-            return self.snapshot()
-        if decision.action == DecisionAction.CLICK:
-            locator = self._locator(decision.element_id or "")
-            locator.scroll_into_view_if_needed()
-            locator.click()
-            self._settle()
-            return self.snapshot()
-        if decision.action == DecisionAction.TYPE:
-            locator = self._locator(decision.element_id or "")
-            locator.scroll_into_view_if_needed()
-            tag_name = locator.evaluate("node => node.tagName.toLowerCase()")
-            if tag_name in {"input", "textarea"}:
-                if decision.clear_first:
-                    locator.fill("")
-                locator.fill(decision.text or "")
-            else:
+        try:
+            if decision.action == DecisionAction.NAVIGATE:
+                self.page.goto(decision.url or "", wait_until="domcontentloaded")
+                return self._snapshot_after_action()
+            if decision.action == DecisionAction.CLICK:
+                locator = self._locator(decision.element_id or "")
+                locator.scroll_into_view_if_needed()
                 locator.click()
-                if decision.clear_first:
-                    self.page.keyboard.press("Meta+A")
-                self.page.keyboard.type(decision.text or "")
-            self._settle()
-            return self.snapshot()
-        if decision.action == DecisionAction.PRESS:
-            self.page.keyboard.press(decision.key or "")
-            self._settle()
-            return self.snapshot()
-        if decision.action == DecisionAction.WAIT_FOR_TEXT:
-            self.page.get_by_text(decision.text or "").first.wait_for(
-                state="visible", timeout=decision.timeout_ms
-            )
-            return self.snapshot()
-        if decision.action == DecisionAction.WAIT_FOR_URL:
-            self.page.wait_for_function(
-                "needle => window.location.href.includes(needle)",
-                arg=decision.text or "",
-                timeout=decision.timeout_ms,
-            )
-            return self.snapshot()
-        raise ValidationError(f"Unsupported action: {decision.action.value}")
+                return self._snapshot_after_action()
+            if decision.action == DecisionAction.TYPE:
+                locator = self._locator(decision.element_id or "")
+                locator.scroll_into_view_if_needed()
+                tag_name = locator.evaluate("node => node.tagName.toLowerCase()")
+                if tag_name in {"input", "textarea"}:
+                    if decision.clear_first:
+                        locator.fill("")
+                    locator.fill(decision.text or "")
+                else:
+                    locator.click()
+                    if decision.clear_first:
+                        self.page.keyboard.press("Meta+A")
+                    self.page.keyboard.type(decision.text or "")
+                return self._snapshot_after_action()
+            if decision.action == DecisionAction.PRESS:
+                self.page.keyboard.press(decision.key or "")
+                return self._snapshot_after_action()
+            if decision.action == DecisionAction.WAIT_FOR_TEXT:
+                self.page.get_by_text(decision.text or "").first.wait_for(
+                    state="visible", timeout=decision.timeout_ms
+                )
+                return self._snapshot_after_action()
+            if decision.action == DecisionAction.WAIT_FOR_URL:
+                self.page.wait_for_function(
+                    "needle => window.location.href.includes(needle)",
+                    arg=decision.text or "",
+                    timeout=decision.timeout_ms,
+                )
+                return self._snapshot_after_action()
+            raise ValidationError(f"Unsupported action: {decision.action.value}")
+        except OperateError:
+            raise
+        except Exception as exc:
+            raise _translate_browser_error(exc, context=decision.action.value) from exc
 
     def _handle_new_page(self, page: Page) -> None:
         self._page = page
@@ -345,7 +377,40 @@ class ManagedBrowser:
             self.page.wait_for_load_state("domcontentloaded", timeout=1_500)
         except PlaywrightTimeoutError:
             pass
-        self.page.wait_for_timeout(150)
+        except Exception as exc:
+            if not _is_transient_navigation_error(exc):
+                raise _translate_browser_error(exc, context="settle") from exc
+        try:
+            self.page.wait_for_timeout(150)
+        except Exception as exc:
+            if not _is_transient_navigation_error(exc):
+                raise _translate_browser_error(exc, context="settle") from exc
+
+    def _safe_close(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            self._context = None
+            self._browser = None
+            self._playwright = None
+            self._page = None
+
+    def _snapshot_after_action(self) -> BrowserSnapshot:
+        last_error: BrowserError | None = None
+        for _ in range(3):
+            self._settle()
+            try:
+                return self.snapshot()
+            except BrowserError as exc:
+                if not _is_transient_snapshot_error(exc):
+                    raise
+                last_error = exc
+        if last_error is not None:
+            raise last_error
+        raise BrowserError(
+            "Failed to capture the browser snapshot.",
+            hint="Retry the run and inspect the artifact for the last successful browser state.",
+        )
 
 
 def prepare_profile_dir(
@@ -377,98 +442,101 @@ def execute_run(
     last_title = ""
     browser = ManagedBrowser(config)
     logger = ArtifactLogger(config, browser.browser_metadata)
+    browser_started = False
 
     try:
-        with browser:
-            logger.log("run.started", "Managed Chromium launched.")
-            snapshot = browser.snapshot()
-            last_url, last_title = snapshot.url, snapshot.title
-            observer.on_start(config, browser.browser_metadata)
+        browser.start()
+        browser_started = True
+        logger.log("run.started", "Managed Chromium launched.")
+        snapshot = browser.snapshot()
+        last_url, last_title = snapshot.url, snapshot.title
+        observer.on_start(config, browser.browser_metadata)
+        observer.on_update(
+            step_index=0,
+            retry_count=0,
+            snapshot=snapshot,
+            events=_event_dicts(logger.events),
+            decision=None,
+        )
+
+        for step_index in range(1, config.max_steps + 1):
+            request = PlannerRequest(
+                objective=config.objective,
+                step_index=step_index,
+                max_steps=config.max_steps,
+                current_url=snapshot.url,
+                snapshot=snapshot,
+                recent_events=_event_dicts(logger.events[-6:]),
+            )
+            logger.log(
+                "planner.requested",
+                f"Planning step {step_index}",
+                {"url": snapshot.url, "title": snapshot.title},
+            )
+            decision, retry_count = _decide_with_retries(planner, request, logger)
+            retries += retry_count
+            logger.log(
+                "planner.decided",
+                decision.rationale,
+                decision.model_dump(mode="json"),
+            )
             observer.on_update(
-                step_index=0,
-                retry_count=0,
+                step_index=step_index,
+                retry_count=retries,
                 snapshot=snapshot,
                 events=_event_dicts(logger.events),
-                decision=None,
+                decision=decision,
             )
 
-            for step_index in range(1, config.max_steps + 1):
-                request = PlannerRequest(
-                    objective=config.objective,
-                    step_index=step_index,
-                    max_steps=config.max_steps,
-                    current_url=snapshot.url,
-                    snapshot=snapshot,
-                    recent_events=_event_dicts(logger.events[-6:]),
-                )
-                logger.log(
-                    "planner.requested",
-                    f"Planning step {step_index}",
-                    {"url": snapshot.url, "title": snapshot.title},
-                )
-                decision, retry_count = _decide_with_retries(planner, request, logger)
-                retries += retry_count
-                logger.log(
-                    "planner.decided",
-                    decision.rationale,
-                    decision.model_dump(mode="json"),
-                )
-                observer.on_update(
-                    step_index=step_index,
+            if decision.action == DecisionAction.FINISH:
+                artifact_path = logger.preview_path()
+                result = RunResult(
+                    status=RunStatus.SUCCESS,
+                    summary=decision.summary or "Objective completed.",
+                    final_url=snapshot.url,
+                    final_title=snapshot.title,
+                    step_count=executed_steps,
                     retry_count=retries,
-                    snapshot=snapshot,
-                    events=_event_dicts(logger.events),
-                    decision=decision,
                 )
-
-                if decision.action == DecisionAction.FINISH:
-                    artifact_path = logger.preview_path()
-                    result = RunResult(
-                        status=RunStatus.SUCCESS,
-                        summary=decision.summary or "Objective completed.",
-                        final_url=snapshot.url,
-                        final_title=snapshot.title,
-                        step_count=executed_steps,
-                        retry_count=retries,
-                    )
-                    logger.log(
-                        "run.finished",
-                        result.summary,
-                        {"artifact_path": str(artifact_path)},
-                    )
-                    artifact_path = logger.write(result)
-                    result.artifact_path = artifact_path
-                    observer.on_finish(result)
+                logger.log(
+                    "run.finished",
+                    result.summary,
+                    {"artifact_path": str(artifact_path)},
+                )
+                artifact_path = logger.write(result)
+                result.artifact_path = artifact_path
+                observer.on_finish(result)
+                if browser_started and browser.is_open:
                     _hold_browser_open_if_needed(config)
-                    return result
+                return result
 
-                try:
-                    snapshot = browser.execute(decision)
-                except OperateError:
-                    last_url, last_title = _current_page_metadata(
-                        browser,
-                        fallback_url=last_url,
-                        fallback_title=last_title,
-                    )
-                    raise
-                executed_steps += 1
-                last_url, last_title = snapshot.url, snapshot.title
-                logger.log(
-                    "browser.executed",
-                    f"Executed {decision.action.value}",
-                    {
-                        "action": decision.action.value,
-                        "url": snapshot.url,
-                        "title": snapshot.title,
-                    },
+            try:
+                snapshot = browser.execute(decision)
+            except OperateError:
+                last_url, last_title = _current_page_metadata(
+                    browser,
+                    fallback_url=last_url,
+                    fallback_title=last_title,
                 )
-                observer.on_update(
-                    step_index=step_index,
-                    retry_count=retries,
-                    snapshot=snapshot,
-                    events=_event_dicts(logger.events),
-                    decision=decision,
-                )
+                raise
+            executed_steps += 1
+            last_url, last_title = snapshot.url, snapshot.title
+            logger.log(
+                "browser.executed",
+                f"Executed {decision.action.value}",
+                {
+                    "action": decision.action.value,
+                    "url": snapshot.url,
+                    "title": snapshot.title,
+                },
+            )
+            observer.on_update(
+                step_index=step_index,
+                retry_count=retries,
+                snapshot=snapshot,
+                events=_event_dicts(logger.events),
+                decision=decision,
+            )
 
         raise ValidationError(
             f"Planner did not finish within {config.max_steps} steps."
@@ -501,9 +569,15 @@ def execute_run(
         artifact_path = logger.write(result, result.error)
         result.artifact_path = artifact_path
         observer.on_finish(result)
-        _hold_browser_open_if_needed(config)
+        if browser_started and browser.is_open:
+            _hold_browser_open_if_needed(config)
         return result
     finally:
+        if browser_started and browser.is_open:
+            try:
+                browser.close()
+            except Exception:
+                pass
         if profile_should_cleanup:
             shutil.rmtree(config.profile_dir, ignore_errors=True)
 
@@ -571,6 +645,69 @@ def _translate_gemini_error(exc: Exception) -> ModelError:
     )
 
 
+def _translate_browser_error(exc: Exception, *, context: str) -> BrowserError:
+    detail = f"{type(exc).__name__}: {exc}"
+    lowered = detail.lower()
+    is_timeout = isinstance(exc, PlaywrightTimeoutError) or "timeout" in lowered
+
+    if context == "startup":
+        if is_timeout:
+            return BrowserError(
+                "Chromium did not become ready in time.",
+                hint="Run `uv run playwright install chromium`, then retry or increase the timeout on slower hosts.",
+                debug_message=detail,
+            )
+        return BrowserError(
+            "Failed to launch Chromium.",
+            hint="Run `uv run playwright install chromium` and confirm the host allows Chromium to launch.",
+            debug_message=detail,
+        )
+
+    if context == "snapshot":
+        return BrowserError(
+            "Failed to capture the browser snapshot.",
+            hint="Retry the run and inspect the artifact for the last successful browser state.",
+            debug_message=detail,
+        )
+
+    if is_timeout:
+        return BrowserError(
+            f"Browser action timed out during {context}.",
+            hint="Retry the run, increase `--timeout-ms`, or inspect the artifact for the last successful browser state.",
+            debug_message=detail,
+        )
+
+    return BrowserError(
+        f"Browser action failed during {context}.",
+        hint="Retry the run and inspect the artifact for details.",
+        debug_message=detail,
+    )
+
+
+def _is_transient_navigation_error(exc: Exception) -> bool:
+    detail = f"{type(exc).__name__}: {exc}".lower()
+    return any(
+        token in detail
+        for token in (
+            "execution context was destroyed",
+            "cannot find context with specified id",
+            "most likely because of a navigation",
+        )
+    )
+
+
+def _is_transient_snapshot_error(exc: BrowserError) -> bool:
+    detail = (exc.debug_message or str(exc)).lower()
+    return any(
+        token in detail
+        for token in (
+            "execution context was destroyed",
+            "cannot find context with specified id",
+            "most likely because of a navigation",
+        )
+    )
+
+
 def _merge_model_errors(
     primary_error: ModelError,
     fallback_error: ModelError,
@@ -631,6 +768,25 @@ def _normalize_planner_payload(payload: Any) -> Any:
             payload.pop("timeout_ms", None)
 
     return payload
+
+
+def _coerce_planner_payload(payload: Any) -> Any:
+    if isinstance(payload, PlannerDecision):
+        return payload.model_dump(mode="json")
+    model_dump = getattr(payload, "model_dump", None)
+    if callable(model_dump):
+        return model_dump(mode="json")
+    return payload
+
+
+def _debug_planner_payload(payload: Any) -> str:
+    coerced = _coerce_planner_payload(payload)
+    if isinstance(coerced, str):
+        return coerced
+    try:
+        return json.dumps(coerced, ensure_ascii=False)
+    except TypeError:
+        return repr(coerced)
 
 
 def build_smoke_planner(smoke_url: str) -> ScriptedPlanner:

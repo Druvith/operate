@@ -104,7 +104,7 @@ The flags that matter most in practice are:
 Examples:
 
 ```bash
-operate run --model gemini-3-flash-preview "Open example.com"
+operate run --model gemini-3.1-flash-lite-preview "Open example.com"
 operate run --profile-dir /tmp/operate-profile "Open example.com"
 operate run --artifact-dir /tmp/operate-artifacts "Open example.com"
 operate run --headless "Open example.com"
@@ -133,12 +133,12 @@ Built-in defaults:
 
 - profiles: `~/.operate/profiles`
 - artifacts: `~/.operate/artifacts`
-- model: `gemini-3-flash-preview`
+- model: `gemini-3.1-flash-lite-preview`
 
 Supported runtime models:
 
+- `gemini-3.1-flash-lite-preview`
 - `gemini-3-flash-preview`
-- `gemini-2.5-computer-use-preview`
 - `gemini-flash-latest`
 - `gemini-pro-latest`
 

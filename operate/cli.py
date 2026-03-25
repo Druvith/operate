@@ -177,9 +177,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Gemini-powered browser agent for managed Chromium workflows.",
         epilog=(
             "Examples:\n"
-            "  operate run --model gemini-3-flash-preview \"Open example.com\"\n"
+            "  operate run --model gemini-3.1-flash-lite-preview \"Open example.com\"\n"
             "  operate run --profile-dir /tmp/operate-profile \"Open example.com\"\n"
-            "  operate chat --model gemini-3-flash-preview\n"
+            "  operate chat --model gemini-3.1-flash-lite-preview\n"
             "  operate doctor --profile-dir /tmp/operate-profile\n"
             "  operate smoke --headed"
         ),

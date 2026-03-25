@@ -76,7 +76,7 @@ class PlannerRequest(BaseModel):
 
 
 class PlannerDecision(BaseModel):
-    rationale: str = Field(min_length=1)
+    rationale: str = Field(min_length=1, max_length=240)
     action: DecisionAction
     url: str | None = None
     element_id: str | None = None
