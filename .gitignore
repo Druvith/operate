@@ -187,3 +187,4 @@ dump.rdb
 debug/
 Procfile.worker
 playground/tui-prototype/
+worklogs/
