@@ -35,6 +35,7 @@ def test_top_level_help_shows_subcommands_not_legacy_flags(capsys):
     assert "chat" in output
     assert "doctor" in output
     assert "smoke" in output
+    assert "resilience" in output
     assert "--prompt" not in output
 
 
@@ -151,3 +152,10 @@ def test_main_warns_for_legacy_prompt_mode(monkeypatch):
     output = test_console.export_text()
     assert exit_code == 0
     assert "use `operate run` instead" in output
+
+
+def test_parse_resilience_subcommand():
+    args = parse_args(["resilience", "--limit", "5", "--pause-ms", "250"])
+    assert args.command == "resilience"
+    assert args.limit == 5
+    assert args.pause_ms == 250

@@ -43,7 +43,7 @@ include-package-data = true
 include = ["operate*"]
 
 [tool.setuptools.package-data]
-operate = ["fixtures/*.html"]
+operate = ["fixtures/*.html", "fixtures/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -6,6 +6,7 @@ import argparse
 import platform
 import sys
 from importlib import resources
+from pathlib import Path
 from typing import Any
 
 from rich.console import Console, Group
@@ -24,9 +25,10 @@ from operate.gemini_browser_agent import (
     prepare_profile_dir,
 )
 from operate.models import BrowserSessionMetadata, PlannerDecision, RunConfig, RunMode
+from operate.resilience import default_scenario_path, run_resilience_batch
 
 console = Console()
-COMMANDS = {"run", "chat", "doctor", "smoke"}
+COMMANDS = {"run", "chat", "doctor", "smoke", "resilience"}
 
 
 class RichRunObserver:
@@ -148,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_doctor(args)
         if args.command == "smoke":
             return run_smoke(args)
+        if args.command == "resilience":
+            return run_resilience(args)
         if args.command == "chat":
             return run_chat(args)
         return run_once(args)
@@ -204,6 +208,17 @@ def build_parser() -> argparse.ArgumentParser:
     smoke_parser.add_argument("--profile-dir", default=None)
     smoke_parser.add_argument("--artifact-dir", default=None)
     smoke_parser.add_argument("--timeout-ms", type=int, default=7_500)
+
+    resilience_parser = subparsers.add_parser("resilience", help="Run a live batch resilience harness.")
+    resilience_parser.add_argument("--model", default=None)
+    resilience_parser.add_argument("--profile-dir", default=None)
+    resilience_parser.add_argument("--artifact-dir", default=None)
+    resilience_parser.add_argument("--scenario-file", default=None)
+    resilience_parser.add_argument("--limit", type=int, default=None)
+    resilience_parser.add_argument("--pause-ms", type=int, default=1_000)
+    resilience_parser.add_argument("--max-steps", type=int, default=12)
+    resilience_parser.add_argument("--timeout-ms", type=int, default=7_500)
+    resilience_parser.add_argument("--headed", action="store_true", help="Show Chromium during batch runs.")
 
     return parser
 
@@ -387,6 +402,41 @@ def run_doctor(args: argparse.Namespace) -> int:
     if platform.system() != "Darwin":
         console.print("[yellow]macOS-first warning:[/yellow] non-macOS platforms are best effort in this release.")
     return 0 if chromium_ok else 1
+
+
+def run_resilience(args: argparse.Namespace) -> int:
+    settings = load_settings(
+        require_api_key=True,
+        model_override=args.model,
+        profile_root_override=args.profile_dir,
+        artifact_dir_override=args.artifact_dir,
+        max_steps_override=args.max_steps,
+        timeout_ms_override=args.timeout_ms,
+    )
+    summary = run_resilience_batch(
+        model=settings.model,
+        artifact_root=settings.artifact_dir,
+        profile_root=settings.profile_root,
+        scenario_path=Path(args.scenario_file) if args.scenario_file else default_scenario_path(),
+        headless=not args.headed,
+        max_steps=settings.max_steps,
+        timeout_ms=settings.timeout_ms,
+        pause_ms=args.pause_ms,
+        limit=args.limit,
+    )
+    table = Table(title="Operate Resilience")
+    table.add_column("Metric")
+    table.add_column("Value")
+    table.add_row("Batch", summary.batch_id)
+    table.add_row("Runs", str(summary.run_count))
+    table.add_row("Successes", str(summary.success_count))
+    table.add_row("Failures", str(summary.failure_count))
+    table.add_row("Flaky scenarios", str(summary.flaky_count))
+    table.add_row("Manifest", summary.manifest_path)
+    table.add_row("Markdown summary", summary.summary_markdown_path)
+    table.add_row("JSON summary", summary.summary_json_path)
+    console.print(table)
+    return 0 if summary.failure_count == 0 else 1
 
 
 def _check_playwright_browser() -> tuple[bool, str]:

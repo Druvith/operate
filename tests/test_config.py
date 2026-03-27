@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from operate.config import DEFAULT_MODEL, FALLBACK_MODEL, load_settings
+from operate.config import DEFAULT_MODEL, FALLBACK_MODEL, load_api_key_pool, load_settings
 from operate.exceptions import ConfigError, ValidationError
 
 
@@ -63,3 +63,17 @@ def test_load_settings_marks_explicit_profile_root(monkeypatch, tmp_path):
     settings = load_settings(require_api_key=False)
     assert settings.profile_root == tmp_path / "custom-profile"
     assert settings.profile_root_explicit is True
+
+
+def test_load_api_key_pool_reads_primary_and_fallback_keys(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("operate.config.load_dotenv", lambda *args, **kwargs: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "primary")
+    monkeypatch.setenv("GEMINI_API_KEY_FALLBACK_1", "fallback-1")
+    monkeypatch.setenv("GEMINI_API_KEY_FALLBACK_2", "fallback-2")
+
+    assert load_api_key_pool(require_api_key=True) == [
+        ("GEMINI_API_KEY", "primary"),
+        ("GEMINI_API_KEY_FALLBACK_1", "fallback-1"),
+        ("GEMINI_API_KEY_FALLBACK_2", "fallback-2"),
+    ]

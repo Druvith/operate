@@ -1,0 +1,73 @@
+[
+  {
+    "id": "hn-home-summary",
+    "objective": "Open Hacker News and summarize the front page.",
+    "tags": ["summary", "news", "external_navigation"],
+    "site_class": "news",
+    "expected_difficulty": "low"
+  },
+  {
+    "id": "wikipedia-bengaluru-fact",
+    "objective": "Find one unique niche fact about Bengaluru and summarize it.",
+    "tags": ["search", "summary", "fact_finding"],
+    "site_class": "reference",
+    "expected_difficulty": "medium"
+  },
+  {
+    "id": "best-salon-bengaluru",
+    "objective": "Get me the site details of the best salon in Bengaluru.",
+    "tags": ["search", "directory", "anti_bot_risk", "multi_step"],
+    "site_class": "local_business",
+    "expected_difficulty": "high"
+  },
+  {
+    "id": "best-place-around-bengaluru",
+    "objective": "Suggest the best place to visit around Bangalore and summarize why.",
+    "tags": ["search", "recommendation", "summary", "multi_step"],
+    "site_class": "travel",
+    "expected_difficulty": "high"
+  },
+  {
+    "id": "open-random-wikipedia-page",
+    "objective": "Open a random Wikipedia page and summarize what it is about.",
+    "tags": ["navigation", "summary", "reference"],
+    "site_class": "reference",
+    "expected_difficulty": "low",
+    "repeat_count": 2
+  },
+  {
+    "id": "duckduckgo-bengaluru-weather",
+    "objective": "Find Bengaluru weather on DuckDuckGo and summarize the result.",
+    "tags": ["search", "dynamic_content", "summary"],
+    "site_class": "search",
+    "expected_difficulty": "medium"
+  },
+  {
+    "id": "github-openai-repo-summary",
+    "objective": "Open github.com/openai and summarize what the repository page says.",
+    "tags": ["navigation", "summary", "external_navigation"],
+    "site_class": "developer_tooling",
+    "expected_difficulty": "medium"
+  },
+  {
+    "id": "maps-like-business-details",
+    "objective": "Find the website details for a well-rated co-working space in Bengaluru.",
+    "tags": ["search", "directory", "multi_step", "anti_bot_risk"],
+    "site_class": "local_business",
+    "expected_difficulty": "high"
+  },
+  {
+    "id": "python-home-summary",
+    "objective": "Open python.org and summarize the homepage.",
+    "tags": ["navigation", "summary", "developer_tooling"],
+    "site_class": "developer_tooling",
+    "expected_difficulty": "low"
+  },
+  {
+    "id": "news-ycombinator-top-story",
+    "objective": "Open Hacker News, identify the top story, and summarize it briefly.",
+    "tags": ["news", "summary", "multi_step"],
+    "site_class": "news",
+    "expected_difficulty": "medium"
+  }
+]

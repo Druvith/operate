@@ -12,6 +12,11 @@ from operate.exceptions import ConfigError, ValidationError
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite-preview"
 FALLBACK_MODEL = "gemini-3-flash-preview"
+API_KEY_ENV_VARS = (
+    "GEMINI_API_KEY",
+    "GEMINI_API_KEY_FALLBACK_1",
+    "GEMINI_API_KEY_FALLBACK_2",
+)
 SUPPORTED_MODELS = (
     DEFAULT_MODEL,
     FALLBACK_MODEL,
@@ -110,6 +115,21 @@ def doctor_checks(settings: RuntimeSettings) -> dict[str, tuple[bool, str]]:
         f"Artifact directory: {settings.artifact_dir}",
     )
     return checks
+
+
+def load_api_key_pool(*, require_api_key: bool) -> list[tuple[str, str]]:
+    load_dotenv()
+    keys: list[tuple[str, str]] = []
+    for key_name in API_KEY_ENV_VARS:
+        value = _coalesce_env(key_name)
+        if value:
+            keys.append((key_name, value))
+    if require_api_key and not keys:
+        raise ConfigError(
+            "Gemini API key is not configured.",
+            hint="Set GEMINI_API_KEY in your shell or .env file.",
+        )
+    return keys
 
 
 def validate_model_name(value: str) -> str:
